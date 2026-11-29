@@ -12,7 +12,7 @@ import { useAppState, useHydrated } from "@/lib/store";
 import { ReadingView } from "./ReadingView";
 
 const SAMPLE = "王经理，您好！附件是本季度的预算方案，请查收。如有疑问，请随时联系我。";
-const LEVELS = [2, 3, 4, 5, 6] as const;
+const LEVELS = [...new Set(READINGS.map((r) => r.level))].sort((a, b) => a - b);
 
 const hanCount = (t: string) => (t.match(/[一-鿿]/g) ?? []).length;
 

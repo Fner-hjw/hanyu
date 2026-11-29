@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 const runs = [
   ...readdirSync("scripts").filter((f) => /^test-.*\.mts$/.test(f)).sort().map((f) => `scripts/${f}`),
   "scripts/check-confusables.mts",
+  "scripts/check-levels.mts",
 ];
 const failed = [];
 for (const file of runs) {

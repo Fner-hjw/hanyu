@@ -6,7 +6,7 @@ export const DIALOGUES_FINANCE: Dialogue[] = [
     title: "Month-end closing: missing invoices",
     titleZh: "月末结账：发票没入账",
     scenario: "meetings",
-    level: 5,
+    level: 6,
     intro: "You are the accounting manager. It is the last day of the month-end close, and a colleague is still missing some invoices.",
     lines: [
       { who: "我", zh: "小张，今天是结账的最后一天，应付账款这边还有几张发票没有入账，是怎么回事？", en: "Xiao Zhang, today is the last day of the close, and several invoices in accounts payable haven't been booked. What's going on?" },
@@ -59,7 +59,7 @@ export const DIALOGUES_FINANCE: Dialogue[] = [
     title: "Credit limit increase call",
     titleZh: "客户申请提高信用额度",
     scenario: "phone",
-    level: 5,
+    level: 6,
     intro: "You work in credit control. You are on the phone with a client's CFO, who wants a higher credit limit.",
     lines: [
       { who: "我", zh: "赵总，您好，我是华信公司财务部的。听说您想申请提高信用额度，是吗？", en: "Mr. Zhao, hello, I'm from the finance department at Huaxin. I hear you want to apply for a higher credit limit, is that right?" },
@@ -112,7 +112,7 @@ export const DIALOGUES_FINANCE: Dialogue[] = [
     title: "Onboarding a client: KYC documents",
     titleZh: "新客户开户：身份识别材料",
     scenario: "meetings",
-    level: 5,
+    level: 6,
     intro: "You are a compliance officer. A new corporate client has come in to open an account, and you must collect the KYC documents.",
     lines: [
       { who: "我", zh: "孙总，欢迎您！为了符合监管要求，开户前我们需要先做客户身份识别。", en: "Mr. Sun, welcome! To meet regulatory requirements, we need to complete customer identification before opening the account." },

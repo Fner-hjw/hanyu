@@ -101,7 +101,7 @@ function passageQs(level: number, seed: number): ExamQ[] {
   const r = rng(seed);
   const pool = READINGS.filter((x) => x.level === level);
   const pick = pool.length ? pool[Math.floor(r() * pool.length)] : READINGS.filter((x) => x.level === Math.max(2, Math.min(6, level)))[0];
-  if (!pick || level < 2) return [];
+  if (!pick) return [];
   return pick.questions.map((q, i) => shuffled({
     id: `p-${pick.id}-${i}`, section: "reading", level, passage: pick.text,
     prompt: q.q, options: q.options, answer: q.answer, optionsHan: true,

@@ -60,6 +60,7 @@ Derived files in `public/data` and `public/dict` are shared under CC BY-SA 4.0. 
 ```bash
 npx tsx scripts/check-content.mts <ccd.json>   # structure, punctuation, pinyin vs CC-CEDICT, radicals
 npx tsx scripts/check-vocab.mts                 # business-pack pinyin
+npx tsx scripts/check-levels.mts                      # beginner content stays within its HSK level
 npx tsx scripts/check-confusables.mts                 # look-alikes: readings vs CC-CEDICT, one answer per drill
 npx tsx scripts/review-sheet.mts                      # regenerate docs/native-review-look-alikes.md
 for t in study optimize pinyin merge compare syllables shuffle numbers exam; do npx tsx scripts/test-$t.mts; done

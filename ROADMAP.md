@@ -19,6 +19,7 @@ a guided path and progress tracking.
 | 10 | Progress stored in IndexedDB (moved from localStorage, save-failure warning, cross-tab updates); work fields with 196 new words (IT, sales, supply chain, legal, office life) mixed into daily new words; first-run setup and a Path start level (also set from placement); WCAG 2.1 AA audit across all pages, no violations; local problem log and error page | done |
 | 11 | Your own material (paste, PDF, Word, share target, bookmarklet) with sentence context on cards; voice mode in Talk; work writing tasks; review forecast and exam projection; grammar weak spots from tagged corrections, fed into the daily session; characters by components with sound families | done |
 | 12 | Navigation grouped by goal (Compose folded into Writing); incremental chunked cloud sync; work phrases as review cards; then-vs-now on your documents and stories; shared decks and classes (Supabase tables + RLS, tested locally); traditional characters; full-length timed HSK exams; safer saving when the page closes | done |
+| 13 | Beginner content: 18 dialogues and 11 readings for HSK 1–3 written within each level's vocabulary (checked automatically), 3 beginner Talk scenarios, exams use them; older content relabelled to the level its vocabulary actually fits | done (native-speaker review: docs/native-review-beginner.md) |
 
 Each phase ends with a green build, lint, browser smoke test and a commit.
 

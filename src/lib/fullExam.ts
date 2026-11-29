@@ -74,13 +74,13 @@ export type FullExam = { level: number; listening: ExamQ[]; reading: ExamQ[]; wr
 export async function buildFullExam(level: number, seed: number): Promise<FullExam> {
   const f = FORMATS[level];
   const [words, sents] = await Promise.all([loadLevel(level), loadSentences(Math.min(level, 6))]);
-  // listening: single sentences, then dialogues from HSK 3 up
-  const nDialogue = level >= 3 ? Math.round(f.listening.n * 0.3) : 0;
+  // listening: single sentences, then dialogues
+  const nDialogue = Math.round(f.listening.n * (level >= 3 ? 0.3 : 0.2));
   const dl = dialogueQs(level, nDialogue, seed + 7);
   const nSent = f.listening.n - dl.length;
   const listening = [...listeningQs(sents, level, Math.ceil(nSent / 2), Math.floor(nSent / 2), seed), ...dl];
   // reading: vocabulary and grammar, gap-filling in real sentences, then passages
-  const nPass = level >= 2 ? Math.round(f.reading.n * (level >= 4 ? 0.4 : 0.25)) : 0;
+  const nPass = Math.round(f.reading.n * (level >= 4 ? 0.4 : 0.25));
   const nVocab = Math.round(f.reading.n * 0.25), nGram = Math.round(f.reading.n * 0.2);
   const pass = passages(level, nPass, seed + 4);
   const vocab = vocabQs(words, level, nVocab * 2, seed + 1).slice(0, nVocab);

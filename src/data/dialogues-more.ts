@@ -6,7 +6,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "Ordering at a restaurant",
     titleZh: "在餐厅点菜",
     scenario: "daily",
-    level: 3,
+    level: 6,
     intro: "You are eating out with a colleague and need to order dishes while mentioning your food allergy.",
     lines: [
       { who: "服务员", zh: "您好，两位吗？这边请。这是菜单，想好了叫我。", en: "Hello, a table for two? This way please. Here is the menu; call me when you've decided." },
@@ -32,7 +32,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "Directions and the metro",
     titleZh: "问路和坐地铁",
     scenario: "daily",
-    level: 3,
+    level: 6,
     intro: "You are lost near a metro station and need to find your way to your destination by subway.",
     lines: [
       { who: "我", zh: "不好意思，请问去天坛东门怎么走？", en: "Excuse me, how do I get to Tiantan East Gate?" },
@@ -59,7 +59,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "Hotel check-in problem",
     titleZh: "酒店入住出问题",
     scenario: "daily",
-    level: 4,
+    level: 5,
     intro: "You arrive late at a hotel, but your booking shows the wrong room type. Get it sorted out.",
     lines: [
       { who: "前台", zh: "晚上好，欢迎光临。请问有预订吗？", en: "Good evening, welcome. Do you have a reservation?" },
@@ -85,7 +85,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "Seeing a doctor",
     titleZh: "看医生",
     scenario: "daily",
-    level: 4,
+    level: 5,
     intro: "You have felt unwell for days and visit a clinic. Describe your symptoms and understand the instructions.",
     lines: [
       { who: "李医生", zh: "请坐。您哪里不舒服？", en: "Please sit down. What's bothering you?" },
@@ -111,7 +111,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "Bargaining at a market",
     titleZh: "在市场砍价",
     scenario: "daily",
-    level: 3,
+    level: 4,
     intro: "You want to buy a silk scarf at a market and try to get a better price.",
     lines: [
       { who: "摊主", zh: "您好，随便看看！这些都是真丝的，质量特别好。", en: "Take a look around! These are all real silk, top quality." },
@@ -137,7 +137,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "Taking a ride-hailing car",
     titleZh: "打车",
     scenario: "daily",
-    level: 3,
+    level: 4,
     intro: "You have booked a ride on an app and need to confirm the destination, the route and the payment.",
     lines: [
       { who: "司机", zh: "您好，请问是手机尾号六八二一的乘客吗？", en: "Hello, are you the passenger whose phone number ends in 6821?" },
@@ -163,7 +163,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "Viewing and renting an apartment",
     titleZh: "看房租房",
     scenario: "daily",
-    level: 4,
+    level: 5,
     intro: "You are viewing a one-bedroom flat and want to understand the rent, deposit and contract terms.",
     lines: [
       { who: "中介", zh: "这套房子是一室一厅，四十五平米，朝南，采光很好。", en: "This is a one-bedroom with a living room, 45 square meters, south-facing, with lots of light." },
@@ -189,7 +189,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "Weekend plans and rescheduling",
     titleZh: "约周末和改时间",
     scenario: "daily",
-    level: 3,
+    level: 4,
     intro: "You are chatting with a friend to arrange a weekend get-together, then have to change the plan.",
     lines: [
       { who: "小林", zh: "喂，这个周末有空吗？一起去爬山怎么样？", en: "Hi, are you free this weekend? How about going hiking together?" },
@@ -215,7 +215,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "A job interview at a bank",
     titleZh: "银行面试",
     scenario: "meetings",
-    level: 5,
+    level: 6,
     intro: "You are interviewing for a financial analyst position at a bank and want to present your experience clearly.",
     lines: [
       { who: "刘总监", zh: "请先做一个简单的自我介绍。", en: "Please start with a brief self-introduction." },
@@ -242,7 +242,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "First day at a new office",
     titleZh: "新公司第一天",
     scenario: "social",
-    level: 4,
+    level: 5,
     intro: "It is your first day at a new company. Introduce yourself and get your computer and accounts set up.",
     lines: [
       { who: "人事小周", zh: "早上好，欢迎加入我们！我是人事部的小周，今天由我带你熟悉环境。", en: "Good morning, welcome to the team! I'm Xiao Zhou from HR, and I'll show you around today." },
@@ -320,7 +320,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "Performance review and asking for a raise",
     titleZh: "绩效面谈和加薪",
     scenario: "meetings",
-    level: 6,
+    level: 5,
     intro: "In your annual review you discuss your results with your manager and politely raise the topic of a salary increase.",
     lines: [
       { who: "陈经理", zh: "大卫，坐。今天我们聊一聊你今年的工作表现。总体来说，我对你的表现很满意。", en: "David, sit down. Today let's talk about your performance this year. Overall, I'm very satisfied with your work." },
@@ -372,7 +372,7 @@ export const DIALOGUES_MORE: Dialogue[] = [
     title: "Video call with connection problems",
     titleZh: "视频会议和时差",
     scenario: "phone",
-    level: 4,
+    level: 5,
     intro: "A video call with a colleague in another country keeps cutting out. Fix it and find a meeting time that works across time zones.",
     lines: [
       { who: "我", zh: "喂，Anna，你能听到我说话吗？", en: "Hello, Anna, can you hear me?" },

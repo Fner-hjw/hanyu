@@ -32,7 +32,7 @@ export type Reading = {
   id: string; // "r-<slug>"
   title: string;
   titleZh: string;
-  level: 2 | 3 | 4 | 5 | 6;
+  level: 1 | 2 | 3 | 4 | 5 | 6;
   genre: ReadingGenre;
   work: boolean; // true for workplace/finance texts
   /** paragraphs separated by "\n" */
@@ -61,7 +61,7 @@ export type Scenario = {
   title: string; // short English title
   titleZh: string;
   category: "meetings" | "clients" | "negotiation" | "reporting" | "phone" | "social" | "daily";
-  level: 3 | 4 | 5 | 6; // HSK level the learner should be at
+  level: 2 | 3 | 4 | 5 | 6; // HSK level the learner should be at
   /** who the AI plays, in English, with a Chinese name, e.g. "Manager 李总, head of finance at a Shanghai bank" */
   aiRole: string;
   /** who the learner plays, in English */
