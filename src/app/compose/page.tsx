@@ -12,13 +12,14 @@ import { AiError, chat, parseJson, useAiConfig } from "@/lib/ai";
 import { compareHanzi, type Compared } from "@/lib/compare";
 import { levelLabel, loadLevel, loadSentences, type Sentence, type Word } from "@/lib/data";
 import { logPractice, recordResult, removeFix, saveFix, useAppState, useHydrated } from "@/lib/store";
+import { GRAMMAR_INDEX, grammarId } from "@/lib/grammarDiag";
 
 type Mode = "word" | "pattern" | "translate";
 type Task =
   | { mode: "word"; word: Word }
   | { mode: "pattern"; g: GrammarPoint }
   | { mode: "translate"; s: Sentence };
-type AiFeedback = { verdict: "correct" | "almost" | "wrong"; corrected: string; explanation: string; alternative?: string };
+type AiFeedback = { verdict: "correct" | "almost" | "wrong"; corrected: string; explanation: string; alternative?: string; grammar?: string | null };
 
 const MODES: [Mode, string, string][] = [
   ["word", "Use a word", "Write your own sentence with a word from your level."],
@@ -130,7 +131,8 @@ function Exercise({ task, level, onNext }: { task: Task; level: number; onNext: 
           content: `Learner level: about HSK ${level}.\nTask: ${instruction}${task.mode === "translate" ? `\nReference translation: ${task.s.z}` : ""}\nLearner's sentence: ${a}\n\n` +
             `Return one JSON object: {"verdict": "correct" | "almost" | "wrong", "corrected": the learner's sentence with the fewest changes that make it correct and natural (same as theirs if correct), ` +
             `"explanation": 1-3 short English sentences on what was wrong or what was good (mention the task requirement if they missed it), ` +
-            `"alternative": another natural way a native speaker might say it}. Simplified characters only.`,
+            `"alternative": another natural way a native speaker might say it, ` +
+            `"grammar": if the main mistake is a grammar point from the list below, its id, else null}. Simplified characters only.\n\nGrammar points:\n${GRAMMAR_INDEX}`,
         }],
         effort: "medium",
         maxTokens: 3000,
@@ -141,7 +143,7 @@ function Exercise({ task, level, onNext }: { task: Task; level: number; onNext: 
         setAi(j);
         if (j.verdict === "wrong" && task.mode === "word") recordResult(task.word.id, 0, { practice: false });
         if (j.verdict !== "correct" && j.corrected && j.corrected !== a)
-          setSavedFix(saveFix({ you: a, better: j.corrected, why: j.explanation, en: task.mode === "translate" ? task.s.e : undefined, src: "compose" }));
+          setSavedFix(saveFix({ you: a, better: j.corrected, why: j.explanation, en: task.mode === "translate" ? task.s.e : undefined, src: "compose", g: grammarId(j.grammar) }));
       } else setAiRaw(out);
     } catch (e) {
       setAiErr(e instanceof AiError ? e.message : String(e));

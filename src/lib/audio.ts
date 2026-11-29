@@ -30,8 +30,12 @@ export function speak(text: string, rate = 0.9): Promise<void> {
     const v = pickVoice();
     if (v) u.voice = v;
     u.rate = rate;
-    u.onend = () => resolve();
-    u.onerror = () => resolve();
+    // some browsers never fire "end" (e.g. without a Chinese voice): don't leave callers waiting
+    let done = false;
+    const finish = () => { if (!done) { done = true; clearTimeout(guard); resolve(); } };
+    const guard = setTimeout(finish, 2500 + ([...text].length * 320) / Math.max(0.3, rate));
+    u.onend = finish;
+    u.onerror = finish;
     synth.speak(u);
   });
 }

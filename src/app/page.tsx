@@ -9,7 +9,7 @@ import { visibleNav } from "@/lib/nav";
 import { ReminderSetting } from "@/components/ReminderSetting";
 import { Welcome } from "@/components/Welcome";
 import { FieldPicker } from "@/components/FieldPicker";
-import { dueCount, isKnown, streak, todayKey, updateSettings, useAppState, useHydrated, wordCardIds } from "@/lib/store";
+import { dueCount, isKnown, streak, todayKey, updateSettings, useAppState, useHydrated, wordCardIds, isWordId } from "@/lib/store";
 
 export default function Home() {
   const hydrated = useHydrated();
@@ -30,7 +30,7 @@ function Today() {
   const done = (log?.reviews ?? 0) + (log?.practice ?? 0);
   const goal = s.settings.dailyGoal;
   const pct = Math.min(100, (done / goal) * 100);
-  const known = new Set([...ids.filter((id) => isKnown(s.cards[id])), ...Object.keys(s.known)]).size;
+  const known = new Set([...ids.filter((id) => isKnown(s.cards[id])), ...Object.keys(s.known).filter(isWordId)]).size;
   const last = s.tests.filter((t) => t.kind !== "speaking").at(-1);
   const days = streak(s);
 

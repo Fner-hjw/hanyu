@@ -63,6 +63,8 @@ export async function resolveMistakes(s: AppState): Promise<ResolvedMistake[]> {
     } else if (kind === "dlg") {
       const d = ALL_DIALOGUES.find((x) => x.id === a); const q = d?.questions[+b];
       if (d && q) out.push({ ...base, type: "question", prompt: q.q, answer: q.options[q.answer], source: `Dialogue · ${d.titleZh}`, href: `/dialogues/${a}` });
+    } else if ((kind === "ch" || kind === "cp") && a) {
+      out.push({ ...base, type: "char", ch: a });
     } else if (kind === "char" && a) {
       out.push({ ...base, type: "char", ch: a });
     }

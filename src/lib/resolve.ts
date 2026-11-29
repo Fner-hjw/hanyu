@@ -21,7 +21,22 @@ export async function resolveIds(ids: string[], s: AppState): Promise<Word[]> {
 /** `queue` holds card ids (see `skillCardId`); `words` is keyed by word id */
 export type SessionPlan = { words: Map<string, Word>; queue: string[]; due: number; fresh: number; skill: Skill | "mixed" };
 
+/** a sentence the learner met the word in (their own documents) goes first: it beats a textbook example */
+export function withContexts(plan: SessionPlan, s: AppState): SessionPlan {
+  if (!Object.keys(s.contexts ?? {}).length) return plan;
+  const words = new Map(plan.words);
+  for (const [id, w] of words) {
+    const c = s.contexts[id];
+    if (c && c.zh.includes(w.zh) && !w.ex.some((e) => e.zh === c.zh)) words.set(id, { ...w, ex: [{ zh: c.zh, py: "", en: c.src ? `from ${c.src}` : "from your text" }, ...w.ex] });
+  }
+  return { ...plan, words };
+}
+
 export async function planSession(deck: string, s: AppState, opts: { newLimit?: number; skill?: Skill } = {}): Promise<SessionPlan> {
+  return withContexts(await planSessionRaw(deck, s, opts), s);
+}
+
+async function planSessionRaw(deck: string, s: AppState, opts: { newLimit?: number; skill?: Skill } = {}): Promise<SessionPlan> {
   let pool: Word[];
   let newLimit = opts.newLimit ?? s.settings.newPerDay;
   const skill = opts.skill ?? skillOfMode(s.settings.direction);

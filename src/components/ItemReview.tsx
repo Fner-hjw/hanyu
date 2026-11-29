@@ -17,6 +17,7 @@ import { SpeakButton } from "./Speak";
 import { Writer } from "./Writer";
 import { ImeTask } from "./ImeTask";
 import { SayTones } from "./SayTones";
+import { CharCard } from "./CharCard";
 import { ToneFeedback } from "./ToneFeedback";
 import { pitchSupported, usePitchCapture } from "@/lib/toneCapture";
 import { scoreTones, speakerRef, updateSpeakerRef, type ToneResult } from "@/lib/tones";
@@ -69,6 +70,7 @@ export function ItemReview({ item, onDone }: { item: Item; onDone: (pct: number)
       {item.type === "fix" && <FixItem item={item} onDone={onDone} />}
       {item.type === "conf" && <ConfItem item={item} onDone={onDone} />}
       {item.type === "ime" && <ImeItem item={item} onDone={onDone} />}
+      {item.type === "glyph" && <GlyphItem item={item} onDone={onDone} />}
       {item.type === "tone" && <SayTones zh={item.zh} py={item.py} onNext={(score) => onDone(score ?? 65)} />}
     </div>
   );
@@ -282,4 +284,20 @@ function ImeItem({ item, onDone }: P<"ime">) {
   const [idx, setIdx] = useState<ImeIndex | null>(null);
   useEffect(() => { let live = true; getImeIndex().then((x) => live && setIdx(x), () => live && onDone(0)); return () => { live = false; }; }, [onDone]);
   return idx ? <ImeTask word={item.word} idx={idx} onDone={(pct) => onDone(pct)} /> : <p className="text-muted">Loading…</p>;
+}
+
+function GlyphItem({ item, onDone }: P<"glyph">) {
+  const [p, setP] = useState<number | null>(null);
+  const n = item.node;
+  return (
+    <div>
+      <div className="text-center"><div className="hanzi text-8xl leading-none">{n.glyph}</div><p className="mt-2 text-sm text-muted">What does this {n.kind === "comp" ? "component" : "character"} mean?</p></div>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        {item.options.map((o, i) => (
+          <button key={i} className="opt" disabled={p !== null} data-state={p === null ? undefined : i === item.answer ? "right" : i === p ? "wrong" : undefined} onClick={() => setP(i)}>{o}</button>
+        ))}
+      </div>
+      {p !== null && <Next ok={p === item.answer} onNext={() => onDone(p === item.answer ? 100 : 20)}><CharCard node={n} compact /></Next>}
+    </div>
+  );
 }

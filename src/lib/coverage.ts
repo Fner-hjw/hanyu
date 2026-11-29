@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BIZ_WORDS, levelOfId, loadLevel } from "./data";
-import { isLearned, wordCardIds, type AppState } from "./store";
+import { isLearned, wordCardIds, type AppState, isWordId } from "./store";
 
 const HAN = /[一-鿿]/;
 /** the band where reading builds vocabulary: enough known to follow, enough new to learn from */
@@ -10,7 +10,7 @@ export const SWEET_SPOT = [90, 98] as const;
 
 /** Chinese strings of every word the learner has learned (passed a review, or marked as known) */
 export async function learnedWords(s: AppState): Promise<Set<string>> {
-  const ids = [...new Set([...wordCardIds(s), ...Object.keys(s.known)])].filter((id) => isLearned(s, id));
+  const ids = [...new Set([...wordCardIds(s), ...Object.keys(s.known).filter(isWordId)])].filter((id) => isLearned(s, id));
   const levels = [...new Set(ids.map(levelOfId).filter((l) => l > 0))];
   const byId = new Map<string, string>();
   for (const w of (await Promise.all(levels.map((l) => loadLevel(l).catch(() => [])))).flat()) byId.set(w.id, w.zh);

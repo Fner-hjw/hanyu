@@ -7,8 +7,10 @@ import { VOCAB } from "@/data/vocab";
 import { ALL_GRAMMAR } from "@/data/grammar-all";
 import { ALL_DIALOGUES } from "@/data/dialogues-all";
 import { READINGS } from "@/data/readings";
-import { AREAS, areaAccuracy, isKnown, streak, todayKey, updateSettings, useAppState, useHydrated, wordCardIds, type AppState } from "@/lib/store";
+import { AREAS, areaAccuracy, isKnown, streak, todayKey, updateSettings, useAppState, useHydrated, wordCardIds, type AppState, isWordId } from "@/lib/store";
 import { RetentionSettings } from "@/components/RetentionSettings";
+import { Forecast } from "@/components/Forecast";
+import { newWordPace } from "@/lib/forecast";
 
 type Log = AppState["log"];
 
@@ -90,7 +92,7 @@ function Stats() {
     const logKeys = Object.keys(s.log);
     const totalReviews = logKeys.reduce((a, k) => a + (s.log[k].reviews ?? 0), 0);
     const totalPractice = logKeys.reduce((a, k) => a + (s.log[k].practice ?? 0), 0);
-    const knownSet = new Set([...wordCardIds(s).filter((id) => isKnown(s.cards[id])), ...Object.keys(s.known)]);
+    const knownSet = new Set([...wordCardIds(s).filter((id) => isKnown(s.cards[id])), ...Object.keys(s.known).filter(isWordId)]);
     const days30 = lastDays(30);
     const rev30 = days30.reduce((a, k) => a + (s.log[k]?.reviews ?? 0), 0);
     const cor30 = days30.reduce((a, k) => a + (s.log[k]?.correct ?? 0), 0);
@@ -106,7 +108,7 @@ function Stats() {
 
   const levels = useMemo(() => {
     const cardIds = wordCardIds({ cards: s.cards });
-    const knownIds = Object.keys(s.known);
+    const knownIds = Object.keys(s.known).filter(isWordId);
     const rows = HSK_LEVELS.map((l) => {
       const started = new Set([...cardIds, ...knownIds].filter((id) => levelOfId(id) === l));
       const known = new Set([...cardIds.filter((id) => isKnown(s.cards[id])), ...knownIds].filter((id) => levelOfId(id) === l));
@@ -121,7 +123,7 @@ function Stats() {
 
   const { targetLevel, examDate, newPerDay } = s.settings;
   const plan = useMemo(() => {
-    const started = new Set([...wordCardIds({ cards: s.cards }), ...Object.keys(s.known)].filter((id) => {
+    const started = new Set([...wordCardIds({ cards: s.cards }), ...Object.keys(s.known).filter(isWordId)].filter((id) => {
       const l = levelOfId(id);
       return l >= 1 && l <= targetLevel;
     }));
@@ -131,8 +133,11 @@ function Stats() {
     const raw = examDate ? daysUntil(examDate) : null;
     const days = raw !== null && raw > 0 ? raw : null;
     const perDay = days ? Math.ceil(needed / days) : null;
-    return { needed, days, past: raw !== null && raw <= 0, perDay, daysAtCurrent: Math.ceil(needed / Math.max(1, newPerDay)) };
-  }, [s.cards, s.known, targetLevel, examDate, newPerDay]);
+    // at the learner's recent pace, how far will they get by the date?
+    const pace = newWordPace(s.log, newPerDay);
+    const projected = days ? Math.min(total, started.size + Math.round(pace * days)) : null;
+    return { needed, days, past: raw !== null && raw <= 0, perDay, daysAtCurrent: Math.ceil(needed / Math.max(1, newPerDay)), pace, projected, total };
+  }, [s.cards, s.known, s.log, targetLevel, examDate, newPerDay]);
 
   const dialogueScores = Object.values(s.dialoguesDone);
   const readingScores = Object.values(s.readingsDone);
@@ -222,6 +227,8 @@ function Stats() {
         <Stat label="Open mistakes" value={Object.keys(s.mistakes).length} sub="to revisit" />
       </section>
 
+      <Forecast />
+
       <SkillAccuracy s={s} />
 
       <RetentionSettings />
@@ -257,6 +264,11 @@ function Stats() {
 
         {plan.perDay !== null && recommended !== null ? (
           <div className="mt-4 space-y-2 text-sm">
+            {plan.projected !== null && (
+              <p className={plan.projected >= plan.total ? "text-good" : ""}>
+                At your recent pace (≈{Math.round(plan.pace * 10) / 10} new words a day) you&apos;ll have started about <b>{plan.projected.toLocaleString()}</b> of the {plan.total.toLocaleString()} words up to HSK {targetLevel} by then ({Math.round((plan.projected / plan.total) * 100)}%){plan.projected >= plan.total ? ": on track." : "."}
+              </p>
+            )}
             <p>Recommended: <b>{plan.perDay}</b> new words per day (currently {newPerDay}).</p>
             <p className="text-muted">Estimated daily review load ≈ {plan.perDay * 5} cards. This is a rough FSRS rule of thumb: about five reviews per new word per day in steady state.</p>
             {plan.perDay > 100 && <p className="text-accent">That is above the 100/day cap, so the date may be out of reach at this level.</p>}

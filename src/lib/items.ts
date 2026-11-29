@@ -10,6 +10,18 @@ import { PHRASES } from "@/data/toolkit";
 import type { GrammarPoint } from "@/data/types";
 import { CONFUSABLES } from "@/data/confusables";
 import { toPinyin } from "./text";
+import { componentInfo, nodeFor, type CharNode } from "./charPath";
+import { COMPONENTS } from "@/data/components";
+
+/** four meanings to choose from: the right one plus three from similar items */
+function glyphOptions(node: CharNode, chars: Record<string, CharInfo>): { options: string[]; answer: number } {
+  const pool = node.kind === "comp"
+    ? Object.keys(COMPONENTS).map((p) => componentInfo(p)?.meaning ?? "")
+    : Object.values(chars).filter((v) => Math.abs(v[0] - node.level) <= 1).map((v) => v[2].split(";")[0].trim());
+  const others = [...new Set(pool.filter((m) => m && m !== node.meaning && !node.meaning.includes(m)))].sort(() => Math.random() - 0.5).slice(0, 3);
+  const options = [...others, node.meaning].sort(() => Math.random() - 0.5);
+  return { options, answer: options.indexOf(node.meaning) };
+}
 
 /** Something reviewable behind a practice-card key (see the card id scheme in store.ts). */
 export type Item =
@@ -22,11 +34,12 @@ export type Item =
   | { key: string; type: "conf"; a: Word; b: Word }
   | { key: string; type: "pattern"; g: GrammarPoint }
   | { key: string; type: "ime"; word: Word }
-  | { key: string; type: "tone"; zh: string; py: string };
+  | { key: string; type: "tone"; zh: string; py: string }
+  | { key: string; type: "glyph"; node: CharNode; options: string[]; answer: number };
 
 export const ITEM_LABEL: Record<Item["type"], string> = {
   listen: "Listening", speak: "Speaking", build: "Sentence building", choice: "Question", char: "Writing",
-  fix: "Your correction", conf: "Look-alikes", pattern: "Grammar pattern", ime: "Typing", tone: "Tones",
+  fix: "Your correction", conf: "Look-alikes", pattern: "Grammar pattern", ime: "Typing", tone: "Tones", glyph: "Characters",
 };
 
 const sentenceLevel = (id: string) => Number(/^hsk(\d)/.exec(id)?.[1] ?? 0);
@@ -40,7 +53,7 @@ export async function resolveItems(keys: string[], s: AppState): Promise<Item[]>
   // words needed by char / conf items, resolved in one go
   const confIds = [...keys.filter((k) => k.startsWith("conf:")).flatMap((k) => k.slice(5).split("|")), ...keys.filter((k) => k.startsWith("ime:")).map((k) => k.slice(4))];
   const words = new Map((await resolveIds([...new Set(confIds)], s)).map((w) => [w.id, w]));
-  const needChars = keys.some((k) => k.startsWith("char:"));
+  const needChars = keys.some((k) => k.startsWith("char:") || k.startsWith("ch:") || k.startsWith("cp:"));
   const chars = needChars ? await loadChars().catch(() => ({}) as Record<string, CharInfo>) : {};
   const out: Item[] = [];
   for (const key of keys) {
@@ -75,6 +88,9 @@ export async function resolveItems(keys: string[], s: AppState): Promise<Item[]>
     } else if (kind === "ime") {
       const w = words.get(key.slice(4));
       if (w) out.push({ key, type: "ime", word: w });
+    } else if ((kind === "ch" || kind === "cp") && a) {
+      const node = nodeFor(a, chars, kind === "cp" ? "comp" : "char");
+      if (node) out.push({ key, type: "glyph", node, ...glyphOptions(node, chars) });
     } else if (kind === "tone") {
       const zh = key.slice(5);
       if (zh) out.push({ key, type: "tone", zh, py: toPinyin(zh) });

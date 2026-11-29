@@ -12,7 +12,7 @@ export const DEFAULT_RETENTION = 0.9;
 let schedKey = "";
 let sched = fsrs({ enable_fuzz: true });
 /** FSRS scheduler for the learner's retention target and (optionally) their own fitted parameters */
-function scheduler() {
+export function scheduler() {
   const { retention, fsrsW } = state.settings;
   const k = `${retention}|${fsrsW?.join(",") ?? ""}`;
   if (k !== schedKey) {
@@ -37,7 +37,8 @@ export type TestResult = {
 export type BankWord = { zh: string; py: string; en: string; added: string; ex?: { zh: string; en?: string; src?: string } };
 export type Mistake = { count: number; last: string; kind: "word" | "sentence" | "char" | "grammar" | "listen" };
 /** a correction from Talk or Compose, reviewed later as a sentence card (`fix:<id>`) */
-export type Fix = { you: string; better: string; why: string; en?: string; src: "talk" | "compose"; added: string };
+/** `g`: the grammar point the mistake is about (a grammar id), when the AI could tell */
+export type Fix = { you: string; better: string; why: string; en?: string; src: "talk" | "compose" | "write"; added: string; g?: string };
 /** two words the learner mixed up (key `idA|idB`, sorted) */
 export type Confusion = { count: number; last: string };
 
@@ -46,7 +47,7 @@ export type Confusion = { count: number; last: string };
  * keep separate memories:  `<wordId>` recognise · `p:<wordId>` produce · `e:<wordId>` listen.
  * Everything else that can be scheduled uses the same key as its mistake entry:
  *   listen:<sentence> · speak:s|p|d:… · build:<sentence> · grammar:<point>:<n> · gp:<point>
- *   read:<reading>:<n> · dlg:<dialogue>:<n> · char:<字> · fix:<id> · conf:<idA>|<idB> · cs:<set>:<n> · ime:<wordId> · tone:<text>
+ *   read:<reading>:<n> · dlg:<dialogue>:<n> · char:<字> · fix:<id> · conf:<idA>|<idB> · cs:<set>:<n> · ime:<wordId> · tone:<text> · ch:<字> · cp:<部件>
  */
 export type Skill = "rec" | "prod" | "ear";
 export const SKILLS: Skill[] = ["rec", "prod", "ear"];
@@ -87,7 +88,7 @@ export function areaOf(id: string): SkillArea {
   const p = parseCardId(id);
   if (p.type === "word") return p.skill === "rec" ? "vocab" : p.skill === "prod" ? "recall" : "listening";
   const kind = id.split(":")[0];
-  return ({ listen: "listening", speak: "speaking", build: "grammar", grammar: "grammar", gp: "grammar", read: "reading", dlg: "reading", char: "writing", fix: "recall", conf: "vocab", cs: "vocab", ime: "writing", tone: "speaking" } as Record<string, SkillArea>)[kind] ?? "vocab";
+  return ({ listen: "listening", speak: "speaking", build: "grammar", grammar: "grammar", gp: "grammar", read: "reading", dlg: "reading", char: "writing", fix: "recall", conf: "vocab", cs: "vocab", ime: "writing", tone: "speaking", ch: "vocab", cp: "vocab" } as Record<string, SkillArea>)[kind] ?? "vocab";
 }
 
 export type AppState = {
@@ -97,6 +98,8 @@ export type AppState = {
   revlog: Record<string, number[]>;
   fixes: Record<string, Fix>;
   confusions: Record<string, Confusion>;
+  /** the sentence a word was met in (imported documents, shared text): shown on its card */
+  contexts: Record<string, { zh: string; src?: string }>;
   /** word ids the learner marked as already known (excluded from queues) */
   known: Record<string, true>;
   notes: Record<string, string>;
@@ -128,6 +131,8 @@ export type AppState = {
     onboarded: boolean;
     /** HSK level where the Path (and the daily session's new words) starts */
     pathLevel: number;
+    /** characters course: characters up to this HSK level (0 = based on pathLevel) */
+    charLevel: number;
   };
 };
 /** `sk`: attempts per skill area that day, as [right, total] */
@@ -139,6 +144,7 @@ export const DEFAULT_STATE: AppState = {
   revlog: {},
   fixes: {},
   confusions: {},
+  contexts: {},
   known: {},
   notes: {},
   mistakes: {},
@@ -148,7 +154,7 @@ export const DEFAULT_STATE: AppState = {
   dialoguesDone: {},
   readingsDone: {},
   tests: [],
-  settings: { newPerDay: 10, direction: "zh-en", showPinyin: true, speed: 0.9, dailyGoal: 30, deck: "hsk-4", targetLevel: 5, examDate: "", retention: DEFAULT_RETENTION, fsrsW: null, reminderHour: -1, fields: ["office"], onboarded: false, pathLevel: 1 },
+  settings: { newPerDay: 10, direction: "zh-en", showPinyin: true, speed: 0.9, dailyGoal: 30, deck: "hsk-4", targetLevel: 5, examDate: "", retention: DEFAULT_RETENTION, fsrsW: null, reminderHour: -1, fields: ["office"], onboarded: false, pathLevel: 1, charLevel: 0 },
 };
 
 let state: AppState = DEFAULT_STATE;
@@ -166,6 +172,7 @@ function normalize(parsed: unknown): AppState {
     revlog: obj(p.revlog) as AppState["revlog"],
     fixes: obj(p.fixes) as AppState["fixes"],
     confusions: obj(p.confusions) as AppState["confusions"],
+    contexts: obj(p.contexts) as AppState["contexts"],
     known: obj(p.known) as AppState["known"],
     notes: obj(p.notes) as AppState["notes"],
     mistakes: obj(p.mistakes) as AppState["mistakes"],
@@ -184,7 +191,7 @@ function normalize(parsed: unknown): AppState {
   });
 }
 
-const SCHEDULABLE = new Set(["listen", "build", "speak", "grammar", "gp", "read", "dlg", "char", "cs", "conf", "ime", "tone"]);
+const SCHEDULABLE = new Set(["listen", "build", "speak", "grammar", "gp", "read", "dlg", "char", "cs", "conf", "ime", "tone", "ch", "cp"]);
 /**
  * Open mistakes logged before every module fed the scheduler have no card, so they would never
  * come back on their own. Give each one a card that is due right away. Idempotent.
@@ -426,7 +433,7 @@ export function reviewCard(id: string, rating: Grade) {
 
 const kindOf = (key: string): Mistake["kind"] => {
   const k = key.split(":")[0];
-  return isWordId(key) || k === "conf" || k === "cs" || k === "ime" ? "word" : k === "char" ? "char" : k === "grammar" || k === "gp" ? "grammar" : k === "listen" ? "listen" : "sentence";
+  return isWordId(key) || k === "conf" || k === "cs" || k === "ime" ? "word" : k === "char" || k === "ch" || k === "cp" ? "char" : k === "grammar" || k === "gp" ? "grammar" : k === "listen" ? "listen" : "sentence";
 };
 function bump(m: AppState["mistakes"], key: string, kind: Mistake["kind"]) {
   return { ...m, [key]: { kind, count: (m[key]?.count ?? 0) + 1, last: new Date().toISOString() } };
@@ -504,6 +511,22 @@ function hash(str: string) {
   let h = 2166136261;
   for (const ch of str) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619);
   return (h >>> 0).toString(36);
+}
+
+/**
+ * Add words met in the learner's own material: each gets a card (due now) and keeps the
+ * sentence it came from. Words outside HSK and the work vocabulary go to the personal word bank.
+ */
+export function addFoundWords(items: { id: string; zh: string; py: string; en: string; sentence: string; src?: string }[]) {
+  load();
+  const cards = { ...state.cards }, contexts = { ...state.contexts }, bank = { ...state.bank };
+  const now = new Date().toISOString();
+  for (const it of items) {
+    if (it.id.startsWith("bank:") && !bank[it.id]) bank[it.id] = { zh: it.zh, py: it.py, en: it.en, added: now, ex: { zh: it.sentence, src: it.src } };
+    if (!contexts[it.id]) contexts[it.id] = { zh: it.sentence, src: it.src };
+    if (!cards[it.id]) cards[it.id] = fromCard(createEmptyCard());
+  }
+  commit({ ...state, cards, contexts, bank });
 }
 
 /** drop a card (e.g. a practice card the learner no longer wants) */

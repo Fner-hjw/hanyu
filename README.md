@@ -12,7 +12,10 @@ Works offline-first in the browser; optional Supabase sync across devices; insta
 | **Review** | FSRS flashcards over any deck (HSK levels, units, business topics, all due, mistakes, my words); separate memory per skill (recognise, produce, listen); production cards unlock once recognition is stable; leech help (components, look-alikes, more examples, memory hook) for cards forgotten 4+ times; adjustable desired retention; scheduler parameters can be fitted to your own review history (Progress) |
 | **Practice review** | Everything missed in Listen, Speak, Write, Grammar, Read, Dialogues, Games, Tests, plus Talk/Compose corrections and studied grammar patterns, scheduled with FSRS and reviewed in place |
 | **Look-alikes** | Contrast sets for look-alike characters and near-synonyms with drills; word pairs you mix up in quizzes and games are collected and drilled |
+| **Your material** | Paste text or open a PDF, Word or HTML file from work: see what you know, pick the new words (your fields first) and study them with the sentence you met them in; share text from your phone (installed app) or a desktop bookmarklet |
+| **Characters** | Characters learned through their parts (好 after 女 and 子), ordered by usefulness, with sound families (青 → 请清情晴), stroke order, words and memory hooks; characters and components become review cards |
 | **Vocabulary** | 10,958 HSK 3.1 words + 559 hand-written work words in six fields (Office essentials for everyone; Finance, IT & software, Sales & marketing, Supply chain & manufacturing, Legal & compliance); tone-insensitive search; word sheet with examples, characters, CC-CEDICT senses, notes |
+| **Talk** | AI role-play (16 scenarios incl. work calls) in text or voice mode: replies read aloud, your spoken answers sent and tone-checked |
 | **Listen** | 4,354 graded sentences with real recordings (normal/slow); meaning quiz; dictation in 汉字 or pinyin with per-character feedback |
 | **Speak** | Speech-recognition scoring (homophone-tolerant) plus an on-device tone check from your pitch (contour per syllable vs the expected tone), read-aloud, shadowing, English→Chinese; record & compare your voice |
 | **Pronounce** | Tone contours, hear-the-tones trainer, say-the-tones trainer with pitch feedback (single & pairs), pinyin explorer, minimal pairs (zh/z, sh/s, n/l, an/ang…) |
@@ -20,6 +23,7 @@ Works offline-first in the browser; optional Supabase sync across devices; insta
 | **Read** | Graded texts with comprehension and a “you know N%” coverage badge (filter for the 90–98% sweet spot); paste-any-text reader with tap-a-word glosses; saved words keep the sentence they came from |
 | **Stories** | Texts and listening passages written by your connected AI from words you know plus a few from your next Path unit, with “you know N%”, tap-a-word help, read-aloud and comprehension questions |
 | **Typing** | Input-method practice: type toneless pinyin, pick the right characters among homophones; misses scheduled, mix-ups saved to Look-alikes |
+| **Work writing** | 15 workplace writing tasks (reply to emails, chase payments, meeting summaries, WeChat messages) with AI feedback on grammar, tone and formality, a model answer, and corrections saved as cards |
 | **Dialogues** | 21 dialogues (daily life + work) with play-all, role-play where you speak your lines, quiz |
 | **Grammar** | 61 patterns HSK 1–6 with pitfalls, examples and drills |
 | **Games** | Match pairs, sentence builder, 60-second speed round |

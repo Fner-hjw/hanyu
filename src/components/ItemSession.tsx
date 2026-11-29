@@ -31,8 +31,8 @@ export function ItemSession({ keys, title, onExit, onFinish, exitLabel = "Back" 
       : <div className="card pop p-6 text-center"><p className="text-lg font-semibold">{stats.done} practice items · {Math.round((stats.ok / stats.done) * 100)}% right</p><p className="text-sm text-muted">Misses come back on their own, scheduled like flashcards.</p></div>;
   }
   const done = (pct: number) => {
-    // grammar patterns stay on a schedule once practised; other items only after a miss
-    recordResult(item.key, pct, { schedule: item.key.startsWith("gp:") });
+    // grammar patterns and characters stay on a schedule once practised; other items only after a miss
+    recordResult(item.key, pct, { schedule: /^(gp|ch|cp):/.test(item.key) });
     setStats((s) => ({ done: s.done + 1, ok: s.ok + (pct >= 60 ? 1 : 0) }));
     setI((x) => x + 1);
   };

@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node scripts/run-tests.mjs",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "postinstall": "node scripts/copy-pdfjs.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -17,6 +18,7 @@
     "hanzi-writer": "^3.7.3",
     "lucide-react": "^1.81.0",
     "next": "16.4.6",
+    "pdfjs-dist": "^6.5.438",
     "pinyin-pro": "^3.29.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",

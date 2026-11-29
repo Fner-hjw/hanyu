@@ -4,8 +4,9 @@ import { fieldWords, loadLevel, loadSentences, type Word } from "./data";
 import { coverage, learnedWords } from "./coverage";
 import { planSession, type SessionPlan } from "./resolve";
 import { unitCount, unitWords } from "./units";
-import { areaAccuracy, dueItems, todayKey, type AppState, type SkillArea } from "./store";
+import { areaAccuracy, dueItems, todayKey, type AppState, type SkillArea, isWordId } from "./store";
 import { ALL_GRAMMAR } from "@/data/grammar-all";
+import { weakGrammar } from "./grammarDiag";
 
 /** caps so the whole session stays around 15–20 minutes */
 export const DAILY_CAPS = { reviews: 60, practice: 15 };
@@ -80,7 +81,7 @@ export async function planDaily(s: AppState): Promise<DailyPlan> {
     const { LEVEL_SIZES } = await import("./levels");
     let total = 0;
     for (let l = 1; l <= s.settings.targetLevel; l++) total += LEVEL_SIZES[l];
-    const started = Object.keys(s.cards).filter((id) => /^h\d+$/.test(id) && Number(id.slice(1)) <= total).length + Object.keys(s.known).length;
+    const started = Object.keys(s.cards).filter((id) => /^h\d+$/.test(id) && Number(id.slice(1)) <= total).length + Object.keys(s.known).filter(isWordId).length;
     const pace = examPace(s, started, total);
     const perDay = Math.min(30, Math.max(s.settings.newPerDay, pace ?? 0));
     const room = Math.max(0, perDay - (s.log[todayKey()]?.newCards ?? 0));
@@ -131,7 +132,10 @@ export async function planDaily(s: AppState): Promise<DailyPlan> {
   // grammar: patterns not studied yet first, then ones studied longest ago
   const gPool = ALL_GRAMMAR.filter((g) => g.level <= level);
   const unstudied = gPool.filter((g) => !s.grammarDone[g.id] && !s.cards[`gp:${g.id}`]);
-  keys.push(...[...unstudied.slice(0, 1), ...pickN(gPool.filter((g) => !unstudied.slice(0, 1).includes(g)), 3, rnd)].slice(0, counts.grammar).map((g) => `gp:${g.id}`));
+  // the learner's own weak points come first, then a new pattern, then a review of an old one
+  const weak = weakGrammar(s, 3).map((w) => w.g).filter((g) => !s.cards[`gp:${g.id}`] || new Date(s.cards[`gp:${g.id}`].due).getTime() > Date.now());
+  const grammarPicks = [...weak.slice(0, 2), ...unstudied.slice(0, 1), ...pickN(gPool.filter((g) => !unstudied.slice(0, 1).includes(g)), 3, rnd)];
+  keys.push(...[...new Set(grammarPicks)].slice(0, counts.grammar + Math.min(1, weak.length)).map((g) => `gp:${g.id}`));
   if (counts.writing) {
     const chars = [...new Set([...learned].join("").split(""))].filter((c) => /[一-鿿]/.test(c) && (s.writing[c] ?? 0) < 80 && fresh(`char:${c}`));
     keys.push(...pickN(chars, counts.writing, rnd).map((c) => `char:${c}`));
