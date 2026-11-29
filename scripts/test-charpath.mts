@@ -10,7 +10,7 @@ const pos = (g: string) => path.findIndex((n) => n.glyph === g);
 assert.ok(pos("好") > pos("女") && pos("女") >= 0 && pos("好") > pos("子"), "好 after 女 and 子");
 assert.ok(pos("请") > pos("讠") && pos("请") > pos("青"), "请 after 讠 and 青");
 assert.equal(new Set(path.map((n) => n.id)).size, path.length, "no repeats");
-const levels12 = Object.values(chars).filter((v: any) => v[0] <= 2).length;
+const levels12 = Object.values(chars as Record<string, [number]>).filter((v) => v[0] <= 2).length;
 assert.ok(path.filter((n) => n.kind === "char" && n.level <= 2).length === levels12, "every HSK 1–2 character is on the path");
 console.log(`HSK 1–2 path: ${path.length} items (${path.filter((n) => n.kind === "comp").length} components, ${path.filter((n) => n.kind === "char" && n.level > 2).length} higher-level characters used as parts)`);
 console.log("first 30:", path.slice(0, 30).map((n) => n.glyph).join(" "));

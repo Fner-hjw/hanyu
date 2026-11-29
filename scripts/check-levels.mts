@@ -14,7 +14,6 @@ const NAMES = ["王明", "李月", "小李", "小王", "张月", "李先生", "�
 const level = new Map<string, number>();
 for (let l = 1; l <= 7; l++) for (const w of JSON.parse(readFileSync(`public/data/words-${l}.json`, "utf8")) as { z: string }[]) if (!level.has(w.z)) level.set(w.z, l);
 for (const n of NAMES) level.set(n, 0);
-const HAN = /[一-鿿]/;
 const NUM = /^[零一二三四五六七八九十百千万两半]+$/;
 
 /** single characters that are fine at any level (parts of HSK 1 words used on their own: 没(有), 杯(子), erhua 儿) */
