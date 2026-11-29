@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Calculator, Check, Copy, Handshake, Mail, MessageSquare, Ruler, Search } from "lucide-react";
 import { NumbersTrainer } from "./NumbersTrainer";
 import { ETIQUETTE, EMAILS, MEASURE_WORDS, PHRASES } from "@/data/toolkit";
 import { Annotated } from "@/components/Annotated";
 import { SpeakButton } from "@/components/Speak";
 import { Badge, Empty, PageHeader } from "@/components/ui";
+import { ItemSession } from "@/components/ItemSession";
+import { useAppState, useHydrated } from "@/lib/store";
 
 type Tab = "emails" | "phrases" | "numbers" | "measure" | "etiquette";
 
@@ -20,6 +22,12 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
 
 export default function ToolkitPage() {
   const [tab, setTab] = useState<Tab>("emails");
+  // links like /toolkit?tab=phrases open that tab (read after hydration so server and client match)
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    const id = setTimeout(() => { if (t && TABS.some((x) => x.id === t)) setTab(t as Tab); }, 0);
+    return () => clearTimeout(id);
+  }, []);
   return (
     <div>
       <PageHeader
@@ -131,7 +139,13 @@ function EmailsTab() {
   );
 }
 
+const phraseKeys = (gid: string) => (PHRASES.find((g) => g.id === gid)?.phrases ?? []).map((_, i) => `ph:${gid}:${i}`);
+
 function PhrasesTab() {
+  const s = useAppState();
+  const hydrated = useHydrated();
+  const [study, setStudy] = useState<{ title: string; keys: string[] } | null>(null);
+  const [now] = useState(() => Date.now());
   const [gid, setGid] = useState(PHRASES[0]?.id ?? "");
   const [practice, setPractice] = useState(false);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
@@ -140,8 +154,20 @@ function PhrasesTab() {
   const reveal = (key: string) => setRevealed((prev) => new Set(prev).add(key));
   const pick = (id: string) => { setGid(id); setRevealed(new Set()); };
 
+  if (study) return <ItemSession key={study.title} keys={study.keys} title={study.title} onExit={() => setStudy(null)} exitLabel="Phrases" />;
+  const all = PHRASES.flatMap((g) => phraseKeys(g.id));
+  const started = hydrated ? all.filter((k) => s.cards[k]).length : 0;
+  const due = hydrated ? all.filter((k) => s.cards[k] && new Date(s.cards[k].due).getTime() <= now) : [];
+  const fresh = (keys: string[]) => keys.filter((k) => !s.cards[k]);
   return (
     <div className="space-y-4">
+      <div className="card-flat flex flex-wrap items-center gap-2 p-3 text-sm">
+        <span>Learn these as review cards: see the English, say the Chinese. <b>{started}</b> of {all.length} started{due.length ? `, ${due.length} due` : ""}.</span>
+        <span className="ml-auto flex gap-2">
+          {due.length > 0 && <button className="btn btn-sm btn-primary" onClick={() => setStudy({ title: "Work phrases due", keys: due })}>Review {due.length}</button>}
+          {group && fresh(phraseKeys(group.id)).length > 0 && <button className="btn btn-sm" onClick={() => setStudy({ title: group.situation, keys: fresh(phraseKeys(group.id)).slice(0, 8) })}>Learn {Math.min(8, fresh(phraseKeys(group.id)).length)} from “{group.situation}”</button>}
+        </span>
+      </div>
       <div className="noscroll -mx-1 flex gap-2 overflow-x-auto px-1" role="group" aria-label="Situations">
         {PHRASES.map((g) => (
           <button key={g.id} className="chip shrink-0" data-active={g.id === gid} onClick={() => pick(g.id)}>{g.situation}</button>

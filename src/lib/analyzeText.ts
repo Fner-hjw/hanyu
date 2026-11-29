@@ -98,7 +98,8 @@ export function suggested(a: Analysis, fields: string[], max = 20): Set<string> 
 }
 
 /* ---------- saved documents (per device) ---------- */
-export type SavedDoc = { id: string; title: string; text: string; added: string; source?: string };
+/** `known0`: share of the text the learner knew when it was imported (same measure as the "you know" badge) */
+export type SavedDoc = { id: string; title: string; text: string; added: string; source?: string; known0?: number };
 const DOCS = "hanyu:docs";
 export function loadDocs(): SavedDoc[] {
   try { return JSON.parse(localStorage.getItem(DOCS) ?? "[]"); } catch { return []; }
@@ -108,4 +109,22 @@ export function saveDoc(d: SavedDoc) {
 }
 export function deleteDoc(id: string) {
   try { localStorage.setItem(DOCS, JSON.stringify(loadDocs().filter((x) => x.id !== id))); } catch { /* ignore */ }
+}
+
+/** look up a list of words (one per entry) as HSK, work-vocabulary or dictionary words, for shared decks */
+export async function lookupWords(list: string[]): Promise<{ zh: string; py: string; en: string; id: string }[]> {
+  const hsk = await hskMap();
+  const out: { zh: string; py: string; en: string; id: string }[] = [];
+  for (const raw of list) {
+    const zh = raw.trim();
+    if (!HAN.test(zh) || out.some((w) => w.zh === zh)) continue;
+    const b = bizByZh.get(zh), h = hsk.get(zh);
+    if (b) out.push({ zh, py: b.py, en: b.en, id: b.id });
+    else if (h) out.push({ zh, py: h.py, en: h.en, id: h.id });
+    else {
+      const e = await lookup(zh);
+      if (e.length) out.push({ zh, py: e[0][0], en: e.map((x) => x[1]).join("; ").slice(0, 120), id: `bank:${zh}` });
+    }
+  }
+  return out;
 }

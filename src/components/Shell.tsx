@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronDown, CloudOff, Ellipsis, Flame, UserRound, CalendarCheck, Layers, Route, LayoutGrid } from "lucide-react";
-import { GROUPS, NAV, visibleNav, type NavItem } from "@/lib/nav";
+import { ChevronDown, CloudOff, Ellipsis, Flame, UserRound, CalendarCheck, Layers, LayoutGrid, Sun } from "lucide-react";
+import { GROUPS, HUBS, NAV, visibleNav, type NavGroup, type NavItem } from "@/lib/nav";
 import { useSync } from "./SyncProvider";
 import { registerServiceWorker, useOnline } from "@/lib/offline";
 import { Reminders } from "./Reminders";
+import { ScriptConverter } from "./ScriptConverter";
 import { SaveWarning } from "./SaveWarning";
 import { installProblemHandlers } from "@/lib/problems";
 import { streak, useAppState, useHydrated } from "@/lib/store";
@@ -28,25 +29,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const s = useAppState();
   const hydrated = useHydrated();
   const { status, email } = useSync();
-  /** Practice is collapsed by default; null = follow the current page */
-  const [practiceOpen, setPracticeOpen] = useState<boolean | null>(null);
+  /** sections the learner opened or closed; unset = open only the one holding the current page */
+  const [openGroups, setOpenGroups] = useState<Partial<Record<NavGroup, boolean>>>({});
   const online = useOnline();
   useEffect(() => { registerServiceWorker(); installProblemHandlers(); }, []);
   const items = visibleNav();
   const days = hydrated ? streak(s) : 0;
   const dot = { synced: "bg-good", syncing: "bg-gold", error: "bg-accent", idle: "bg-line", "signed-out": "bg-line", offline: "bg-line", off: "" }[status];
 
+  const inGroups = (gs: readonly NavGroup[]) => NAV.some((n) => gs.includes(n.group) && isActive(path, n.href));
   const tabs = [
-    { href: "/", label: "Today", icon: CalendarCheck },
-    { href: items.some((i) => i.href === "/learn") ? "/learn" : "/vocab", label: items.some((i) => i.href === "/learn") ? "Path" : "Words", icon: Route },
-    { href: "/flashcards", label: "Review", icon: Layers },
-    { href: "/practice", label: "Practice", icon: LayoutGrid },
-    { href: "/more", label: "More", icon: Ellipsis },
+    { href: "/", label: "Today", icon: CalendarCheck, active: path === "/" },
+    { href: "/session", label: "Session", icon: Sun, active: isActive(path, "/session") },
+    { href: "/words", label: "Words", icon: Layers, active: path === "/words" || inGroups(HUBS.words) },
+    { href: "/practice", label: "Practice", icon: LayoutGrid, active: path === "/practice" || inGroups(HUBS.practice) },
+    { href: "/more", label: "More", icon: Ellipsis, active: path === "/more" || inGroups(HUBS.more) || path.startsWith("/account") },
   ];
 
   return (
     <div className="lg:grid lg:grid-cols-[16.5rem_1fr]">
       <Reminders />
+      <ScriptConverter />
       {/* ---- desktop sidebar ---- */}
       <aside className="sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-line bg-card2/60 px-4 py-5 lg:flex">
         <Link href="/" className="mb-4 flex items-center gap-3 px-2">
@@ -77,23 +80,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {GROUPS.map((g) => {
             const gi = items.filter((n) => n.group === g);
             if (!gi.length) return null;
-            if (g === "Practice") {
-              const open = practiceOpen ?? gi.some((n) => isActive(path, n.href));
-              return (
-                <div key={g}>
-                  <button type="button" onClick={() => setPracticeOpen(!open)} aria-expanded={open}
-                    className="eyebrow mb-1.5 flex w-full items-center justify-between rounded-lg px-3 py-0.5 hover:text-fg">
-                    <span>{g} <span className="font-medium normal-case tracking-normal">· {gi.length}</span></span>
-                    <ChevronDown size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
-                  </button>
-                  {open && <NavList items={gi} path={path} />}
-                </div>
-              );
-            }
+            if (g === "Start") return <NavList key={g} items={gi} path={path} />;
+            const open = openGroups[g] ?? gi.some((n) => isActive(path, n.href));
             return (
               <div key={g}>
-                <div className="eyebrow mb-1.5 px-3">{g}</div>
-                <NavList items={gi} path={path} />
+                <button type="button" onClick={() => setOpenGroups((o) => ({ ...o, [g]: !open }))} aria-expanded={open}
+                  className="eyebrow mb-1.5 flex w-full items-center justify-between rounded-lg px-3 py-0.5 hover:text-fg">
+                  <span>{g} <span className="font-medium normal-case tracking-normal">· {gi.length}</span></span>
+                  <ChevronDown size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+                </button>
+                {open && <NavList items={gi} path={path} />}
               </div>
             );
           })}
@@ -124,8 +120,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       {/* ---- mobile tab bar ---- */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Main">
-        {tabs.map(({ href, label, icon: Icon }) => {
-          const group = label === "Practice" ? NAV.filter((n) => n.group === "Practice").some((n) => isActive(path, n.href)) : label === "More" ? NAV.filter((n) => n.group === "Tools" || n.group === "You").some((n) => isActive(path, n.href)) || path.startsWith("/account") : isActive(path, href);
+        {tabs.map(({ href, label, icon: Icon, active: group }) => {
           return (
             <Link key={label} href={href} className={`flex flex-col items-center gap-0.5 py-2.5 text-[0.68rem] font-semibold ${group ? "text-accent" : "text-muted"}`}>
               <Icon size={21} strokeWidth={group ? 2.4 : 2} />

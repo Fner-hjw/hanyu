@@ -1,7 +1,7 @@
 "use client";
 
 import { chat, parseJson, type AiConfig } from "./ai";
-import { learnedWords } from "./coverage";
+import { coverage, learnedWords } from "./coverage";
 import { fieldWords, loadLevel, type Word } from "./data";
 import { FIELDS } from "@/data/fields";
 import { unitCount, unitWords } from "./units";
@@ -22,6 +22,8 @@ export type Story = {
   /** words introduced on purpose (from the next Path unit) */
   newWords: { id?: string; zh: string; py: string; en: string }[];
   questions: { q: string; options: string[]; answer: number }[];
+  /** share of the text known when it was written (same measure as the "you know" badge) */
+  known0?: number;
 };
 
 const HISTORY = "hanyu:stories";
@@ -80,7 +82,9 @@ export async function generateStory(cfg: AiConfig, s: AppState, o: { mode: Story
   if (!j || !paragraphs.length) throw new Error("The AI's answer didn't contain a usable text. Try again, or try another model.");
   const questions = (j.questions ?? []).filter((q) => q && typeof q.q === "string" && Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length).slice(0, 4);
   const text = paragraphs.join("");
+  const knownSet = new Set((await learnedWords(s)));
   return {
+    known0: coverage(paragraphs.join(""), knownSet) ?? undefined,
     id: Date.now().toString(36), created: new Date().toISOString(), mode: o.mode, level, topic: o.topic,
     titleZh: String(j.titleZh ?? "").trim() || "短文", title: String(j.title ?? "").trim() || o.topic,
     paragraphs, questions,

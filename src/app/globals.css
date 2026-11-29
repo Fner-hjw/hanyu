@@ -85,6 +85,9 @@ body {
 /* Chinese text */
 .han { font-family: var(--f-noto-sans), "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", sans-serif; }
 .hanzi { font-family: var(--f-noto-serif), "Noto Serif SC", "Songti SC", "STSong", "Source Han Serif SC", serif; font-weight: 500; }
+/* traditional characters: prefer the system's traditional-Chinese fonts for the right glyph shapes */
+html[data-script="tw"] .han, html[data-script="hk"] .han { font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", var(--f-noto-sans), sans-serif; }
+html[data-script="tw"] .hanzi, html[data-script="hk"] .hanzi { font-family: "Songti TC", "PMingLiU", "Noto Serif TC", var(--f-noto-serif), serif; }
 ruby { ruby-position: over; }
 
 /* ---------- components ---------- */

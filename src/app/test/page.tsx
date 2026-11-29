@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ClipboardCheck, Compass, Mic, Play, Volume2 } from "lucide-react";
+import { ClipboardCheck, Compass, Mic, Play, Timer, Volume2 } from "lucide-react";
 import { SpeakingTest } from "./SpeakingTest";
+import { buildFullExam, FORMATS, type FullExam as FullExamData } from "@/lib/fullExam";
+import { FullExam } from "./FullExam";
 import { buildBlock, buildExam, estimateFrom, nextStep, type ExamQ, type Section } from "@/lib/exam";
 import { playUrl, speak, stopAll } from "@/lib/audio";
 import { sentenceAudio } from "@/lib/data";
@@ -21,6 +23,7 @@ type Phase =
   | { kind: "loading" }
   | { kind: "speaking" }
   | { kind: "exam"; level: number; qs: ExamQ[] }
+  | { kind: "full"; exam: FullExamData }
   | { kind: "examDone"; level: number; qs: ExamQ[]; picks: number[] }
   | { kind: "place"; level: number; block: number; qs: ExamQ[]; passed: Set<number>; history: { level: number; correct: number }[]; seed: number }
   | { kind: "placeDone"; estimate: number; history: { level: number; correct: number }[] };
@@ -29,6 +32,7 @@ function Tests() {
   const s = useAppState();
   const [phase, setPhase] = useState<Phase>({ kind: "home" });
   const [examLevel, setExamLevel] = useState(4);
+  const [fullLevel, setFullLevel] = useState(() => Math.min(6, Math.max(1, s.settings.targetLevel || 4)));
   const last = s.tests.filter((t) => t.kind !== "speaking").at(-1);
   const lastSpeaking = s.tests.filter((t) => t.kind === "speaking").at(-1);
 
@@ -36,6 +40,10 @@ function Tests() {
     setPhase({ kind: "loading" });
     const qs = await buildExam(examLevel, Date.now());
     setPhase({ kind: "exam", level: examLevel, qs });
+  };
+  const startFull = async () => {
+    setPhase({ kind: "loading" });
+    setPhase({ kind: "full", exam: await buildFullExam(fullLevel, Date.now()) });
   };
   const startPlacement = async () => {
     setPhase({ kind: "loading" });
@@ -45,6 +53,7 @@ function Tests() {
 
   if (phase.kind === "loading") return <p className="text-muted">Preparing questions…</p>;
   if (phase.kind === "speaking") return <SpeakingTest onExit={() => setPhase({ kind: "home" })} />;
+  if (phase.kind === "full") return <FullExam exam={phase.exam} onQuit={() => setPhase({ kind: "home" })} />;
 
   if (phase.kind === "exam") {
     return <Runner key={phase.qs[0]?.id} title={`HSK ${phase.level} mock exam`} qs={phase.qs} onFinish={(picks) => {
@@ -116,6 +125,17 @@ function Tests() {
           <button className="btn btn-primary mt-4 self-start" onClick={() => void startExam()}><Play size={16} /> Start HSK {examLevel} exam</button>
         </div>
         <div className="card flex flex-col p-5">
+          <Timer className="text-accent" />
+          <h2 className="mt-2 text-lg font-semibold">Full HSK exam</h2>
+          <p className="mt-1 flex-1 text-sm text-muted">
+            A full-length, timed practice exam in the classic HSK layout: listening, reading and (from HSK 3) writing, each scored out of 100.
+            HSK {fullLevel}: {FORMATS[fullLevel].listening.n + FORMATS[fullLevel].reading.n + (FORMATS[fullLevel].writing ? FORMATS[fullLevel].writing!.order + FORMATS[fullLevel].writing!.compose : 0)} questions,{" "}
+            {FORMATS[fullLevel].listening.minutes + FORMATS[fullLevel].reading.minutes + (FORMATS[fullLevel].writing?.minutes ?? 0)} minutes, pass at {FORMATS[fullLevel].pass}.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">{[1, 2, 3, 4, 5, 6].map((l) => <button key={l} className="chip" data-active={fullLevel === l} onClick={() => setFullLevel(l)}>HSK {l}</button>)}</div>
+          <button className="btn btn-primary mt-4 self-start" onClick={() => void startFull()}><Play size={16} /> Start the full HSK {fullLevel} exam</button>
+        </div>
+        <div className="card flex flex-col p-5">
           <Mic className="text-accent" />
           <h2 className="mt-2 text-lg font-semibold">Speaking test</h2>
           <p className="mt-1 flex-1 text-sm text-muted">In the style of the HSKK oral exam: listen and repeat, read aloud, then answer two open questions out loud. Intermediate or advanced, about 10–15 minutes.</p>
@@ -128,7 +148,7 @@ function Tests() {
           <div className="eyebrow mb-2">History</div>
           <ul className="divide-y divide-line text-sm">
             {[...s.tests].reverse().slice(0, 8).map((t, i) => (
-              <li key={i} className="flex justify-between py-1.5"><span>{new Date(t.date).toLocaleDateString()}</span><span>{t.kind === "speaking" ? "Speaking test" : Object.keys(t.bySection).length ? "Mock exam" : "Placement"}</span><b>{t.kind === "speaking" ? `${Math.round(Object.values(t.bySection).reduce((a, b) => a + b.correct, 0) / Math.max(1, Object.keys(t.bySection).length))} / 100` : t.estimated ? `HSK ${t.estimated}` : "—"}</b></li>
+              <li key={i} className="flex justify-between py-1.5"><span>{new Date(t.date).toLocaleDateString()}</span><span>{t.kind === "speaking" ? "Speaking test" : t.kind === "full" ? `Full HSK ${Object.keys(t.byLevel)[0]} exam` : Object.keys(t.bySection).length ? "Mock exam" : "Placement"}</span><b>{t.kind === "speaking" ? `${Math.round(Object.values(t.bySection).reduce((a, b) => a + b.correct, 0) / Math.max(1, Object.keys(t.bySection).length))} / 100` : t.kind === "full" ? `${Object.values(t.byLevel)[0]?.correct} / ${Object.values(t.byLevel)[0]?.total}` : t.estimated ? `HSK ${t.estimated}` : "—"}</b></li>
             ))}
           </ul>
         </div>

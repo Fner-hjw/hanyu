@@ -10,7 +10,7 @@ import { SpeakButton } from "@/components/Speak";
 import { Badge, PageHeader } from "@/components/ui";
 import { fieldById } from "@/data/fields";
 import { analyzeText, deleteDoc, loadDocs, saveDoc, suggested, type Analysis, type Found, type SavedDoc } from "@/lib/analyzeText";
-import { useLearnedWords } from "@/lib/coverage";
+import { coverage, learnedWords, useLearnedWords } from "@/lib/coverage";
 import { levelLabel } from "@/lib/data";
 import { ACCEPT, fileToText, tidy } from "@/lib/docText";
 import { addFoundWords, getState, useAppState, useHydrated } from "@/lib/store";
@@ -37,6 +37,7 @@ function Import() {
   const [result, setResult] = useState<{ a: Analysis; doc: SavedDoc } | null>(null);
   const [open, setOpen] = useState<SavedDoc | null>(null);
   const [docs, setDocs] = useState<SavedDoc[]>(loadDocs);
+  const known = useLearnedWords(useAppState());
   const fileRef = useRef<HTMLInputElement>(null);
   const autoRan = useRef(false);
 
@@ -46,7 +47,8 @@ function Import() {
     setErr(null); setBusy("Finding the words you don't know yet…");
     try {
       const a = await analyzeText(clean, getState());
-      const doc: SavedDoc = { id: Date.now().toString(36), title: ttl.trim() || clean.slice(0, 18).replace(/\s+/g, " ") + (clean.length > 18 ? "…" : ""), text: clean, added: new Date().toISOString(), source: src || undefined };
+      const known0 = coverage(clean, await learnedWords(getState())) ?? undefined;
+      const doc: SavedDoc = { known0, id: Date.now().toString(36), title: ttl.trim() || clean.slice(0, 18).replace(/\s+/g, " ") + (clean.length > 18 ? "…" : ""), text: clean, added: new Date().toISOString(), source: src || undefined };
       saveDoc(doc);
       setDocs(loadDocs());
       setResult({ a, doc });
@@ -119,6 +121,7 @@ function Import() {
                 <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-accent-soft" onClick={() => setOpen(d)}>
                   <FileText size={16} className="shrink-0 text-muted" />
                   <span className="min-w-0 flex-1 truncate">{d.title}</span>
+                  <KnownNow text={d.text} then={d.known0} known={known} />
                   <span className="shrink-0 text-xs text-muted">{new Date(d.added).toLocaleDateString()}</span>
                 </button>
               </li>
@@ -214,10 +217,37 @@ function DocView({ doc, onBack, onDelete }: { doc: SavedDoc; onBack: () => void;
         <h1 className="text-2xl font-semibold">{doc.title}</h1>
         <div className="mt-1 flex items-center gap-2 text-sm text-muted">{doc.source && <span className="truncate">{doc.source}</span>}<CoverageBadge text={doc.text} known={known} /></div>
       </div>
+      <Growth text={doc.text} then={doc.known0} since={doc.added} known={known} />
       <p className="text-xs text-muted">Tap any word for its meaning; save words you want to learn.</p>
       <div className="card space-y-3 p-5">
         {doc.text.split(/\n+/).filter((p) => p.trim()).slice(0, 200).map((p, i) => <Annotated key={i} text={p} size="text-lg" source={doc.title} />)}
       </div>
+    </div>
+  );
+}
+
+/** "61% → 89%": how much more of a saved text the learner knows now */
+function KnownNow({ text, then, known }: { text: string; then?: number; known: Set<string> | null }) {
+  if (!known) return null;
+  const now = coverage(text, known);
+  if (now === null) return null;
+  return (
+    <span className="shrink-0 text-xs text-muted">
+      {then !== undefined && then !== now ? <>{then}% → <b className={now > then ? "text-good" : ""}>{now}%</b></> : <>{now}% known</>}
+    </span>
+  );
+}
+
+function Growth({ text, then, since, known }: { text: string; then?: number; since: string; known: Set<string> | null }) {
+  if (!known || then === undefined) return null;
+  const now = coverage(text, known);
+  if (now === null) return null;
+  const days = Math.max(0, Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(since.slice(0, 10))) / 86400000));
+  if (now <= then) return <p className="card-flat p-3 text-sm">You knew {then}% of this text when you added it{days ? ` ${days} days ago` : ""}. Add its new words to your reviews and watch this number grow.</p>;
+  return (
+    <div className="card-flat flex items-center gap-4 p-3" role="status">
+      <div className="text-2xl font-bold"><span className="text-muted">{then}%</span> → <span className="text-good">{now}%</span></div>
+      <p className="text-sm">When you added this{days ? ` ${days} day${days === 1 ? "" : "s"} ago` : ""} you knew {then}% of it. Now you know {now}%: {now - then} points more of a real text from your work.</p>
     </div>
   );
 }

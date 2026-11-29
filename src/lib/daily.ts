@@ -6,6 +6,7 @@ import { planSession, type SessionPlan } from "./resolve";
 import { unitCount, unitWords } from "./units";
 import { areaAccuracy, dueItems, todayKey, type AppState, type SkillArea, isWordId } from "./store";
 import { ALL_GRAMMAR } from "@/data/grammar-all";
+import { PHRASES } from "@/data/toolkit";
 import { weakGrammar } from "./grammarDiag";
 
 /** caps so the whole session stays around 15–20 minutes */
@@ -140,6 +141,10 @@ export async function planDaily(s: AppState): Promise<DailyPlan> {
     const chars = [...new Set([...learned].join("").split(""))].filter((c) => /[一-鿿]/.test(c) && (s.writing[c] ?? 0) < 80 && fresh(`char:${c}`));
     keys.push(...pickN(chars, counts.writing, rnd).map((c) => `char:${c}`));
   }
+
+  // two new work phrases a day (Office essentials is everyone's field): situations taken in turn
+  const phraseOrder = PHRASES[0] ? Array.from({ length: Math.max(...PHRASES.map((g) => g.phrases.length)) }, (_, n) => PHRASES.flatMap((g) => (g.phrases[n] ? [`ph:${g.id}:${n}`] : []))).flat() : [];
+  keys.push(...phraseOrder.filter((k) => !s.cards[k]).slice(0, 2));
 
   return {
     reviews, reviewsLeft: Math.max(0, all.queue.length - reviews.queue.length), newWords, fieldNew, unit: unit && { level: unit.level, unit: unit.unit },

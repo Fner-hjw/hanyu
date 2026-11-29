@@ -10,7 +10,7 @@ import { playUrl, speak, stopAll } from "@/lib/audio";
 import { compareHanzi, type Compared } from "@/lib/compare";
 import { shuffleOptions } from "@/lib/shuffle";
 import { recognitionSupported, useRecognizer } from "@/lib/speech";
-import { tokenize } from "@/lib/text";
+import { tokenize, toPinyin } from "@/lib/text";
 import { Badge } from "./ui";
 import { Marked } from "./Marked";
 import { SpeakButton } from "./Speak";
@@ -71,6 +71,7 @@ export function ItemReview({ item, onDone }: { item: Item; onDone: (pct: number)
       {item.type === "conf" && <ConfItem item={item} onDone={onDone} />}
       {item.type === "ime" && <ImeItem item={item} onDone={onDone} />}
       {item.type === "glyph" && <GlyphItem item={item} onDone={onDone} />}
+      {item.type === "phrase" && <PhraseItem item={item} onDone={onDone} />}
       {item.type === "tone" && <SayTones zh={item.zh} py={item.py} onNext={(score) => onDone(score ?? 65)} />}
     </div>
   );
@@ -298,6 +299,25 @@ function GlyphItem({ item, onDone }: P<"glyph">) {
         ))}
       </div>
       {p !== null && <Next ok={p === item.answer} onNext={() => onDone(p === item.answer ? 100 : 20)}><CharCard node={n} compact /></Next>}
+    </div>
+  );
+}
+
+function PhraseItem({ item, onDone }: P<"phrase">) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="text-center">
+      <p className="text-xs text-muted">{item.situation}</p>
+      <div className="mt-2 text-xl font-semibold">{item.en}</div>
+      {item.note && <div className="mt-1 text-xs text-muted">{item.note}</div>}
+      <p className="mt-2 text-sm text-muted">Say it in Chinese, out loud, then check.</p>
+      {shown ? (
+        <div className="pop mt-4 border-t border-line pt-4">
+          <div className="flex items-center justify-center gap-2"><span className="han text-2xl">{item.zh}</span><SpeakButton text={item.zh} size="sm" rate={0.85} /></div>
+          <div className="mt-1 text-sm text-muted">{toPinyin(item.zh)}</div>
+          <SelfGrade onGrade={onDone} />
+        </div>
+      ) : <button className="btn btn-primary mt-4 w-full py-3" onClick={() => { setShown(true); void speak(item.zh, 0.85); }}>Show the phrase</button>}
     </div>
   );
 }

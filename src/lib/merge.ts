@@ -25,8 +25,9 @@ export function mergeStates(a: AppState, b: AppState): AppState {
       reviews: Math.max(x.reviews, l.reviews),
       newCards: Math.max(x.newCards, l.newCards),
       correct: Math.max(x.correct, l.correct),
-      practice: Math.max(x.practice ?? 0, l.practice ?? 0),
     };
+    // only when either side has it, so merging doesn't invent fields (that would look like a change to sync)
+    if (x.practice !== undefined || l.practice !== undefined) merged.practice = Math.max(x.practice ?? 0, l.practice ?? 0);
     if (x.sk || l.sk) {
       const sk: NonNullable<typeof merged.sk> = { ...x.sk };
       for (const [k, v] of Object.entries(l.sk ?? {}) as [keyof typeof sk, [number, number]][]) {

@@ -23,12 +23,14 @@ Works offline-first in the browser; optional Supabase sync across devices; insta
 | **Read** | Graded texts with comprehension and a “you know N%” coverage badge (filter for the 90–98% sweet spot); paste-any-text reader with tap-a-word glosses; saved words keep the sentence they came from |
 | **Stories** | Texts and listening passages written by your connected AI from words you know plus a few from your next Path unit, with “you know N%”, tap-a-word help, read-aloud and comprehension questions |
 | **Typing** | Input-method practice: type toneless pinyin, pick the right characters among homophones; misses scheduled, mix-ups saved to Look-alikes |
-| **Work writing** | 15 workplace writing tasks (reply to emails, chase payments, meeting summaries, WeChat messages) with AI feedback on grammar, tone and formality, a model answer, and corrections saved as cards |
+| **Writing** | Two modes: 15 workplace writing tasks (reply to emails, chase payments, meeting summaries, WeChat messages) with AI feedback on grammar, tone and formality, a model answer, and corrections saved as cards |
 | **Dialogues** | 21 dialogues (daily life + work) with play-all, role-play where you speak your lines, quiz |
 | **Grammar** | 61 patterns HSK 1–6 with pitfalls, examples and drills |
 | **Games** | Match pairs, sentence builder, 60-second speed round |
-| **Tests** | Adaptive placement and generated HSK-style mock exams (listening, vocabulary, grammar, cloze, reading) |
-| **Work toolkit** | 12 email templates, 127 phrases in 10 situations, numbers & money trainer (万/亿), 40 measure words, etiquette |
+| **Tests** | Adaptive placement, generated mock exams, and full-length timed HSK 1–6 practice exams (listening, reading, writing; scored out of 100 per section like the real test) |
+| **Work toolkit** | 12 email templates, 127 phrases in 10 situations (learnable as review cards; 2 new a day in the daily session), numbers & money trainer (万/亿), 40 measure words, etiquette |
+| **Classes & shared decks** | Share a word list by link; teachers create classes, assign decks and Path units and see each member's summary (streak, weekly activity, words known, assignment progress) |
+| **Display** | Simplified or traditional characters (Taiwan / Hong Kong forms, via OpenCC) |
 | **Account** | Sync, backup, storage use, and a local Problems log with a copy-ready report |
 | **Mistakes / Progress** | Everything you got wrong in one place; heatmap, retention, skills, study plan for an exam date |
 
@@ -41,7 +43,7 @@ npm test        # all unit tests and content checks (CI runs lint, typecheck, te
 ```
 
 ## Deploy (free)
-Push to GitHub → import the repo on vercel.com → Deploy. For cross-device sync follow the steps on the app's **/account** page (Supabase, free tier).
+Push to GitHub → import the repo on vercel.com → Deploy. For cross-device sync follow the steps on the app's **/account** page (Supabase, free tier), and run `supabase/schema.sql` in the Supabase SQL editor. Newer blocks in that file (incremental sync, classes and shared decks) are safe to run again on an existing project; until they are run, sync falls back to the original whole-row table and Classes shows setup instructions. `supabase/tests/` checks the schema and its row-level security against a local PostgreSQL.
 
 ## Data & licences
 | Data | Source | Licence |

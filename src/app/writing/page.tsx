@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { ComposePractice } from "@/components/ComposePractice";
 import { ArrowLeft, Bot, CheckCircle2, Circle, Eye, Square } from "lucide-react";
 import { SpeakButton } from "@/components/Speak";
 import { Badge, PageHeader } from "@/components/ui";
@@ -24,7 +26,22 @@ const readScores = (): Record<string, number> => { try { return JSON.parse(local
 const saveScore = (id: string, n: number) => { try { const s = readScores(); s[id] = Math.max(s[id] ?? 0, n); localStorage.setItem(SCORES, JSON.stringify(s)); } catch { /* ignore */ } };
 
 export default function Page() {
-  return useHydrated() ? <Writing /> : null;
+  return <Suspense fallback={null}><Gate /></Suspense>;
+}
+function Gate() {
+  const params = useSearchParams();
+  const [mode, setMode] = useState<"tasks" | "sentences">(params.get("mode") === "sentences" ? "sentences" : "tasks");
+  if (!useHydrated()) return null;
+  return (
+    <div>
+      <PageHeader title="Writing" subtitle="Write Chinese and get it checked: real workplace texts (emails, messages, summaries), or single sentences with a word, a grammar pattern or a translation." />
+      <div className="mb-5 flex gap-2" role="tablist" aria-label="Writing practice">
+        <button role="tab" aria-selected={mode === "tasks"} className="chip" data-active={mode === "tasks"} onClick={() => setMode("tasks")}>Work tasks</button>
+        <button role="tab" aria-selected={mode === "sentences"} className="chip" data-active={mode === "sentences"} onClick={() => setMode("sentences")}>Sentences</button>
+      </div>
+      {mode === "tasks" ? <Writing /> : <ComposePractice />}
+    </div>
+  );
 }
 
 function Writing() {
@@ -36,7 +53,7 @@ function Writing() {
   const list = [...WRITING_TASKS].sort((a, b) => Number(!!b.field && mine.has(b.field)) - Number(!!a.field && mine.has(a.field)) || a.level - b.level);
   return (
     <div>
-      <PageHeader title="Work writing" subtitle="Real workplace writing: reply to an email, chase a payment, summarise a meeting, message your team. Your AI checks grammar and also whether the tone fits a Chinese workplace. Corrections come back as review cards." />
+      <p className="mb-3 text-sm text-muted">Your AI checks grammar and whether the tone fits a Chinese workplace. Corrections come back as review cards.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {list.map((t) => (
           <button key={t.id} onClick={() => setTask(t)} className="card flex flex-col gap-1.5 p-4 text-left hover:-translate-y-0.5">

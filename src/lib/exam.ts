@@ -22,14 +22,14 @@ export type ExamQ = {
   mistake?: { key: string; kind: Mistake["kind"] };
 };
 
-const shuffle = <T,>(a: T[], r: () => number) => {
+export const shuffle = <T,>(a: T[], r: () => number) => {
   const b = [...a];
   for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
   return b;
 };
 const shuffled = (q: Omit<ExamQ, "options" | "answer"> & { options: string[]; answer: number }): ExamQ => ({ ...q, ...shuffleOptions(q.options, q.answer, q.id) });
 
-function vocabQs(words: Word[], level: number, n: number, seed: number): ExamQ[] {
+export function vocabQs(words: Word[], level: number, n: number, seed: number): ExamQ[] {
   return makeQuiz(words, words, n, seed).filter((q) => q.kind !== "listen").map((q, i) => ({
     id: `v${level}-${seed}-${i}`, section: "vocabulary" as const, level,
     prompt: q.kind === "meaning" ? `“${q.word.zh}” means…` : `Which word means “${q.word.en}”?`,
@@ -45,7 +45,7 @@ function similar(pool: Sentence[], s: Sentence, r: () => number, k: number) {
     .sort((a, b) => a.d - b.d).slice(0, 10).map((y) => y.x), r).slice(0, k);
 }
 
-function listeningQs(sents: Sentence[], level: number, nMeaning: number, nText: number, seed: number): ExamQ[] {
+export function listeningQs(sents: Sentence[], level: number, nMeaning: number, nText: number, seed: number): ExamQ[] {
   const r = rng(seed);
   const pick = shuffle(sents.filter((s) => s.z.length >= 6 && s.z.length <= 40), r).slice(0, nMeaning + nText);
   return pick.map((s, i) => {
@@ -62,7 +62,7 @@ function listeningQs(sents: Sentence[], level: number, nMeaning: number, nText: 
   });
 }
 
-function grammarQs(level: number, n: number, seed: number): ExamQ[] {
+export function grammarQs(level: number, n: number, seed: number): ExamQ[] {
   const r = rng(seed);
   const pts = ALL_GRAMMAR.filter((g) => g.level === level || g.level === level - 1);
   const items = shuffle(pts.flatMap((g) => g.exercises.map((x, i) => ({ g, x, i }))), r).slice(0, n);
@@ -74,7 +74,7 @@ function grammarQs(level: number, n: number, seed: number): ExamQ[] {
 }
 
 /** blank a level word inside a real sentence; distractors share the part of speech */
-function clozeQs(sents: Sentence[], words: Word[], level: number, n: number, seed: number): ExamQ[] {
+export function clozeQs(sents: Sentence[], words: Word[], level: number, n: number, seed: number): ExamQ[] {
   const r = rng(seed);
   const byZh = new Map(words.filter((w) => [...w.zh].length >= 2 && w.en).map((w) => [w.zh, w]));
   const cands = shuffle(sents, r).flatMap((s) => {

@@ -27,7 +27,7 @@ export type StoredCard = Omit<Card, "due" | "last_review"> & { due: string; last
 export type TestResult = {
   date: string;
   /** missing on results saved before speaking tests existed (placement/mock exam) */
-  kind?: "placement" | "exam" | "speaking";
+  kind?: "placement" | "exam" | "speaking" | "full";
   estimated: number;
   bySection: Record<string, { correct: number; total: number }>;
   byLevel: Record<string, { correct: number; total: number }>;
@@ -47,7 +47,7 @@ export type Confusion = { count: number; last: string };
  * keep separate memories:  `<wordId>` recognise · `p:<wordId>` produce · `e:<wordId>` listen.
  * Everything else that can be scheduled uses the same key as its mistake entry:
  *   listen:<sentence> · speak:s|p|d:… · build:<sentence> · grammar:<point>:<n> · gp:<point>
- *   read:<reading>:<n> · dlg:<dialogue>:<n> · char:<字> · fix:<id> · conf:<idA>|<idB> · cs:<set>:<n> · ime:<wordId> · tone:<text> · ch:<字> · cp:<部件>
+ *   read:<reading>:<n> · dlg:<dialogue>:<n> · char:<字> · fix:<id> · conf:<idA>|<idB> · cs:<set>:<n> · ime:<wordId> · tone:<text> · ch:<字> · cp:<部件> · ph:<group>:<n>
  */
 export type Skill = "rec" | "prod" | "ear";
 export const SKILLS: Skill[] = ["rec", "prod", "ear"];
@@ -88,7 +88,7 @@ export function areaOf(id: string): SkillArea {
   const p = parseCardId(id);
   if (p.type === "word") return p.skill === "rec" ? "vocab" : p.skill === "prod" ? "recall" : "listening";
   const kind = id.split(":")[0];
-  return ({ listen: "listening", speak: "speaking", build: "grammar", grammar: "grammar", gp: "grammar", read: "reading", dlg: "reading", char: "writing", fix: "recall", conf: "vocab", cs: "vocab", ime: "writing", tone: "speaking", ch: "vocab", cp: "vocab" } as Record<string, SkillArea>)[kind] ?? "vocab";
+  return ({ listen: "listening", speak: "speaking", build: "grammar", grammar: "grammar", gp: "grammar", read: "reading", dlg: "reading", char: "writing", fix: "recall", conf: "vocab", cs: "vocab", ime: "writing", tone: "speaking", ch: "vocab", cp: "vocab", ph: "recall" } as Record<string, SkillArea>)[kind] ?? "vocab";
 }
 
 export type AppState = {
@@ -133,6 +133,8 @@ export type AppState = {
     pathLevel: number;
     /** characters course: characters up to this HSK level (0 = based on pathLevel) */
     charLevel: number;
+    /** how Chinese is displayed: simplified, or traditional (Taiwan / Hong Kong forms) */
+    script: "simplified" | "tw" | "hk";
   };
 };
 /** `sk`: attempts per skill area that day, as [right, total] */
@@ -154,7 +156,7 @@ export const DEFAULT_STATE: AppState = {
   dialoguesDone: {},
   readingsDone: {},
   tests: [],
-  settings: { newPerDay: 10, direction: "zh-en", showPinyin: true, speed: 0.9, dailyGoal: 30, deck: "hsk-4", targetLevel: 5, examDate: "", retention: DEFAULT_RETENTION, fsrsW: null, reminderHour: -1, fields: ["office"], onboarded: false, pathLevel: 1, charLevel: 0 },
+  settings: { newPerDay: 10, direction: "zh-en", showPinyin: true, speed: 0.9, dailyGoal: 30, deck: "hsk-4", targetLevel: 5, examDate: "", retention: DEFAULT_RETENTION, fsrsW: null, reminderHour: -1, fields: ["office"], onboarded: false, pathLevel: 1, charLevel: 0, script: "simplified" },
 };
 
 let state: AppState = DEFAULT_STATE;
@@ -191,7 +193,7 @@ function normalize(parsed: unknown): AppState {
   });
 }
 
-const SCHEDULABLE = new Set(["listen", "build", "speak", "grammar", "gp", "read", "dlg", "char", "cs", "conf", "ime", "tone", "ch", "cp"]);
+const SCHEDULABLE = new Set(["listen", "build", "speak", "grammar", "gp", "read", "dlg", "char", "cs", "conf", "ime", "tone", "ch", "cp", "ph"]);
 /**
  * Open mistakes logged before every module fed the scheduler have no card, so they would never
  * come back on their own. Give each one a card that is due right away. Idempotent.
@@ -222,6 +224,12 @@ const readyListeners = new Set<() => void>();
 const readyWaiters: (() => void)[] = [];
 const notify = () => listeners.forEach((l) => l());
 type Saved = { savedAt: number; data: AppState };
+/** written synchronously when the page closes with a save still pending (IndexedDB may not finish in time) */
+const UNSAVED = KEY + ":unsaved";
+function readUnsaved(): Saved | null {
+  try { const raw = localStorage.getItem(UNSAVED); return raw ? (JSON.parse(raw) as Saved) : null; } catch { return null; }
+}
+const clearUnsaved = () => { try { localStorage.removeItem(UNSAVED); } catch { /* ignore */ } };
 
 function readLegacy(): AppState | null {
   try {
@@ -234,6 +242,8 @@ function readLegacy(): AppState | null {
 
 function markReady() {
   ready = true;
+  // changes made (or recovered) before loading finished: save them now
+  if (dirtyBeforeReady) { dirtyBeforeReady = false; scheduleSave(); }
   readyListeners.forEach((l) => l());
   readyWaiters.splice(0).forEach((r) => r());
   notify();
@@ -246,7 +256,11 @@ function load() {
   if (legacy) state = legacy;
   void (async () => {
     try {
-      const saved = await idbGet<Saved>(KEY);
+      let saved = await idbGet<Saved>(KEY);
+      // the last session closed before its final save landed: its emergency copy is newer
+      const unsaved = readUnsaved();
+      if (unsaved?.data && unsaved.savedAt > (saved?.savedAt ?? 0)) { saved = unsaved; dirtyBeforeReady = true; state = normalize(unsaved.data); }
+      else if (unsaved) clearUnsaved();
       if (saved?.data) {
         const fromDb = normalize(saved.data);
         // anything changed in the moment before loading finished is merged in, not lost
@@ -275,7 +289,13 @@ function load() {
     if (l) { state = l; notify(); }
   });
   // don't lose the last few changes when the tab closes or goes to the background
-  const flush = () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; void save(); } };
+  const flush = () => {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer); saveTimer = null;
+    // the page may be gone before IndexedDB finishes: keep a synchronous copy (removed once the real save lands)
+    if (idbOk) { try { localStorage.setItem(UNSAVED, JSON.stringify({ savedAt: Date.now(), data: state } satisfies Saved)); } catch { /* too big or blocked */ } }
+    void save();
+  };
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
 }
@@ -291,6 +311,7 @@ async function save() {
   if (idbOk) {
     try {
       await idbPut(KEY, { savedAt: Date.now(), data: snapshot } satisfies Saved);
+      if (snapshot === state) clearUnsaved();
       setSaveError(null);
       channel?.postMessage("saved");
       return;

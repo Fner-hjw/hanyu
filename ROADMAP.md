@@ -18,6 +18,7 @@ a guided path and progress tracking.
 | 9 | CI (lint, typecheck, tests, build) and `npm test`; tone grading from pitch (Speak, Pronounce, practice cards); AI-written stories and listening passages at the learner's level; typing (input-method) practice; fixed 65 untranslated example sentences, 349 recorded examples added to HSK 7–9 words, AI examples on demand | done |
 | 10 | Progress stored in IndexedDB (moved from localStorage, save-failure warning, cross-tab updates); work fields with 196 new words (IT, sales, supply chain, legal, office life) mixed into daily new words; first-run setup and a Path start level (also set from placement); WCAG 2.1 AA audit across all pages, no violations; local problem log and error page | done |
 | 11 | Your own material (paste, PDF, Word, share target, bookmarklet) with sentence context on cards; voice mode in Talk; work writing tasks; review forecast and exam projection; grammar weak spots from tagged corrections, fed into the daily session; characters by components with sound families | done |
+| 12 | Navigation grouped by goal (Compose folded into Writing); incremental chunked cloud sync; work phrases as review cards; then-vs-now on your documents and stories; shared decks and classes (Supabase tables + RLS, tested locally); traditional characters; full-length timed HSK exams; safer saving when the page closes | done |
 
 Each phase ends with a green build, lint, browser smoke test and a commit.
 

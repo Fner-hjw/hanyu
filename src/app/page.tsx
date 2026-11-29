@@ -5,7 +5,7 @@ import { ArrowRight, Flame, Layers, Play, Sparkles, Target, Trophy } from "lucid
 import { PageHeader, Progress, Ring, Stat, plural } from "@/components/ui";
 import { HSK_LEVELS, LEVEL_SIZES, levelLabel, levelOfId, fieldWords } from "@/lib/data";
 import { FIELDS } from "@/data/fields";
-import { visibleNav } from "@/lib/nav";
+import { HUBS, visibleNav } from "@/lib/nav";
 import { ReminderSetting } from "@/components/ReminderSetting";
 import { Welcome } from "@/components/Welcome";
 import { FieldPicker } from "@/components/FieldPicker";
@@ -44,7 +44,7 @@ function Today() {
     const ws = fieldWords(f.id);
     return { f, n: ws.filter((w) => started.has(w.id) || s.known[w.id]).length, total: ws.length };
   });
-  const practiceLinks = visibleNav().filter((n) => n.group === "Practice");
+  const practiceLinks = visibleNav().filter((n) => (HUBS.practice as readonly string[]).includes(n.group));
 
   return (
     <div className="space-y-8">
@@ -176,6 +176,20 @@ function Today() {
             <select className="input mt-1" value={s.settings.pathLevel || 1} onChange={(e) => updateSettings({ pathLevel: +e.target.value })}>
               {[1, 2, 3, 4, 5, 6].map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}
             </select>
+          </label>
+          <label className="block">
+            <span className="eyebrow">Characters</span>
+            <select className="input mt-1" value={s.settings.script ?? "simplified"} onChange={(e) => {
+              const v = e.target.value as "simplified" | "tw" | "hk";
+              updateSettings({ script: v });
+              // going back to simplified: reload so every text is rendered fresh
+              if (v === "simplified") setTimeout(() => window.location.reload(), 300);
+            }}>
+              <option value="simplified">Simplified (mainland China, Singapore)</option>
+              <option value="tw">Traditional (Taiwan)</option>
+              <option value="hk">Traditional (Hong Kong)</option>
+            </select>
+            <span className="mt-1 block text-xs text-muted">Changes how Chinese is shown. Handwriting, typing and answers stay in simplified.</span>
           </label>
           <ReminderSetting />
           <div className="sm:col-span-2">

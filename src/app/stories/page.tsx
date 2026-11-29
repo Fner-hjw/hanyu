@@ -10,7 +10,7 @@ import { Badge, PageHeader } from "@/components/ui";
 import { AiError, useAiConfig } from "@/lib/ai";
 import { FIELDS } from "@/data/fields";
 import { speak, stopAll } from "@/lib/audio";
-import { useLearnedWords } from "@/lib/coverage";
+import { coverage, useLearnedWords } from "@/lib/coverage";
 import { levelLabel } from "@/lib/data";
 import { shuffleOptions } from "@/lib/shuffle";
 import { generateStory, loadHistory, saveToHistory, type Story, type StoryLength, type StoryMode } from "@/lib/stories";
@@ -104,6 +104,7 @@ function Setup({ onStory }: { onStory: (s: Story) => void }) {
 
 function History({ onOpen }: { onOpen: (s: Story) => void }) {
   const [list] = useState(loadHistory);
+  const learned = useLearnedWords(useAppState());
   if (!list.length) return null;
   return (
     <section className="mt-6">
@@ -113,7 +114,13 @@ function History({ onOpen }: { onOpen: (s: Story) => void }) {
           <li key={s.id}><button className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-accent-soft" onClick={() => onOpen(s)}>
             {s.mode === "listen" ? <Headphones size={16} className="text-muted" /> : <BookOpen size={16} className="text-muted" />}
             <span className="hanzi">{s.titleZh}</span><span className="truncate text-sm text-muted">{s.title}</span>
-            <span className="ml-auto shrink-0"><Badge>{levelLabel(s.level)}</Badge></span>
+            <span className="ml-auto flex shrink-0 items-center gap-2">
+              {learned && s.known0 !== undefined && (() => {
+                const now = coverage(s.paragraphs.join(""), learned);
+                return now !== null && now > s.known0 ? <span className="text-xs text-muted">{s.known0}% → <b className="text-good">{now}%</b></span> : null;
+              })()}
+              <Badge>{levelLabel(s.level)}</Badge>
+            </span>
           </button></li>
         ))}
       </ul>

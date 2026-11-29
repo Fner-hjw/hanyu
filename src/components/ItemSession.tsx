@@ -32,7 +32,7 @@ export function ItemSession({ keys, title, onExit, onFinish, exitLabel = "Back" 
   }
   const done = (pct: number) => {
     // grammar patterns and characters stay on a schedule once practised; other items only after a miss
-    recordResult(item.key, pct, { schedule: /^(gp|ch|cp):/.test(item.key) });
+    recordResult(item.key, pct, { schedule: /^(gp|ch|cp|ph):/.test(item.key) });
     setStats((s) => ({ done: s.done + 1, ok: s.ok + (pct >= 60 ? 1 : 0) }));
     setI((x) => x + 1);
   };

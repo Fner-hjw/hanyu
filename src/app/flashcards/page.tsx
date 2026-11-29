@@ -45,6 +45,7 @@ function Picker({ onPick }: { onPick: (d: string) => void }) {
   const biz = DECKS.filter((d) => d.kind === "biz");
   const fields = DECKS.filter((d) => d.kind === "field");
   const mine = new Set(["office", ...(s.settings.fields ?? [])]);
+  const phrasesDue = dueCount(s, Object.keys(s.cards).filter((k) => k.startsWith("ph:")));
 
   return (
     <div>
@@ -102,6 +103,13 @@ function Picker({ onPick }: { onPick: (d: string) => void }) {
         })}
       </div>
 
+      <Link href="/toolkit?tab=phrases" className="card mb-4 flex items-center gap-3 p-4 hover:-translate-y-0.5">
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Work phrases</span>
+          <span className="block text-sm text-muted">127 ready-made phrases for meetings, calls, emails and negotiations{phrasesDue ? ` · ${phrasesDue} due` : ""}</span>
+        </span>
+        {phrasesDue > 0 && <Badge tone="accent">{phrasesDue} due</Badge>}
+      </Link>
       <h2 className="mb-1 font-semibold">Work vocabulary</h2>
       <p className="mb-3 text-sm text-muted">Your fields first. Office essentials are for everyone; add the fields you work in.</p>
       <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">

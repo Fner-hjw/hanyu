@@ -48,6 +48,9 @@ export async function resolveMistakes(s: AppState): Promise<ResolvedMistake[]> {
     } else if (kind === "conf") {
       const pair = await resolveIds(key.slice(5).split("|"), s);
       if (pair.length === 2) out.push({ ...base, type: "question", prompt: `${pair[0].zh} or ${pair[1].zh}?`, answer: pair.map((w) => `${w.zh} ${w.py}: ${w.en.split(";")[0]}`).join(" · "), source: "Mixed-up words", href: "/confusables" });
+    } else if (kind === "ph") {
+      const p = PHRASES.find((g) => g.id === a)?.phrases[+b];
+      if (p) out.push({ ...base, type: "sentence", zh: p.zh, en: p.en, source: "Work phrase", href: "/toolkit" });
     } else if (kind === "tone") {
       const zh = key.slice(5);
       if (zh) out.push({ ...base, type: "sentence", zh, en: "Tones", source: "Say the tones", href: "/pronounce" });

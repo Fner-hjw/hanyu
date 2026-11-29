@@ -35,11 +35,12 @@ export type Item =
   | { key: string; type: "pattern"; g: GrammarPoint }
   | { key: string; type: "ime"; word: Word }
   | { key: string; type: "tone"; zh: string; py: string }
-  | { key: string; type: "glyph"; node: CharNode; options: string[]; answer: number };
+  | { key: string; type: "glyph"; node: CharNode; options: string[]; answer: number }
+  | { key: string; type: "phrase"; zh: string; en: string; note?: string; situation: string };
 
 export const ITEM_LABEL: Record<Item["type"], string> = {
   listen: "Listening", speak: "Speaking", build: "Sentence building", choice: "Question", char: "Writing",
-  fix: "Your correction", conf: "Look-alikes", pattern: "Grammar pattern", ime: "Typing", tone: "Tones", glyph: "Characters",
+  fix: "Your correction", conf: "Look-alikes", pattern: "Grammar pattern", ime: "Typing", tone: "Tones", glyph: "Characters", phrase: "Work phrase",
 };
 
 const sentenceLevel = (id: string) => Number(/^hsk(\d)/.exec(id)?.[1] ?? 0);
@@ -91,6 +92,9 @@ export async function resolveItems(keys: string[], s: AppState): Promise<Item[]>
     } else if ((kind === "ch" || kind === "cp") && a) {
       const node = nodeFor(a, chars, kind === "cp" ? "comp" : "char");
       if (node) out.push({ key, type: "glyph", node, ...glyphOptions(node, chars) });
+    } else if (kind === "ph") {
+      const g = PHRASES.find((x) => x.id === a); const p = g?.phrases[+b];
+      if (g && p) out.push({ key, type: "phrase", zh: p.zh, en: p.en, note: p.note, situation: g.situation });
     } else if (kind === "tone") {
       const zh = key.slice(5);
       if (zh) out.push({ key, type: "tone", zh, py: toPinyin(zh) });
