@@ -7,8 +7,9 @@ import type { GrammarPoint } from "@/data/types";
 import { Annotated } from "@/components/Annotated";
 import { SpeakButton } from "@/components/Speak";
 import { PageHeader, Progress, Empty } from "@/components/ui";
+import { WeakGrammar } from "@/components/WeakGrammar";
 import { shuffleOptions } from "@/lib/shuffle";
-import { addMistake, clearMistake, logPractice, markGrammar, useAppState, useHydrated } from "@/lib/store";
+import { logPractice, markGrammar, recordResult, useAppState, useHydrated } from "@/lib/store";
 
 const LEVELS = [1, 2, 3, 4, 5, 6] as const;
 
@@ -25,9 +26,13 @@ function Practice({ point }: { point: GrammarPoint }) {
     setPicked(next);
     logPractice(1);
     const key = `grammar:${point.id}:${i}`;
-    if (choice === shuffled[i].answer) clearMistake(key);
-    else addMistake(key, "grammar");
-    if (point.exercises.every((_, k) => next[k] !== undefined)) markGrammar(point.id);
+    recordResult(key, choice === shuffled[i].answer ? 100 : 0, { practice: false });
+    if (point.exercises.every((_, k) => next[k] !== undefined)) {
+      markGrammar(point.id);
+      // the pattern itself goes on a schedule, so studied grammar comes back for review
+      const right = point.exercises.filter((_, k) => next[k] === shuffled[k].answer).length;
+      recordResult(`gp:${point.id}`, Math.round((right / point.exercises.length) * 100), { practice: false, schedule: true });
+    }
   };
 
   return (
@@ -93,6 +98,10 @@ export default function GrammarPage() {
   return (
     <div>
       <PageHeader title="Grammar" subtitle={`${total} patterns from HSK 1 to 6 with examples and drills.`} />
+      <WeakGrammar onOpen={(id) => {
+        setQ(""); setLevel(null); setCat(""); setOpen(id);
+        setTimeout(() => document.getElementById(`g-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      }} />
 
       <div className="card mb-5 space-y-3 p-4">
         <input
@@ -140,7 +149,7 @@ export default function GrammarPage() {
                 const isOpen = open === g.id;
                 const studied = !!s.grammarDone[g.id];
                 return (
-                  <div key={g.id} className="card">
+                  <div key={g.id} id={`g-${g.id}`} className="card scroll-mt-20">
                     <button
                       type="button"
                       aria-expanded={isOpen}

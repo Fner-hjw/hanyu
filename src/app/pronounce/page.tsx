@@ -6,11 +6,12 @@ import { loadChars, loadLevels, useAsync } from "@/lib/data";
 import { speak } from "@/lib/audio";
 import { rng } from "@/lib/quiz";
 import { INITIALS, buildSyllables, initialOf, minimalPairs, tonePairWords, toneOf, type SylEntry } from "@/lib/syllables";
-import { logPractice, useHydrated } from "@/lib/store";
+import { logPractice, recordResult, useHydrated } from "@/lib/store";
+import { SayTones } from "@/components/SayTones";
 import { PageHeader, Progress } from "@/components/ui";
 
-type Tab = "tones" | "trainer" | "chart" | "pairs";
-const TABS: [Tab, string][] = [["tones", "The four tones"], ["trainer", "Tone trainer"], ["chart", "Pinyin chart"], ["pairs", "Minimal pairs"]];
+type Tab = "tones" | "trainer" | "say" | "chart" | "pairs";
+const TABS: [Tab, string][] = [["tones", "The four tones"], ["trainer", "Hear the tones"], ["say", "Say the tones"], ["chart", "Pinyin chart"], ["pairs", "Minimal pairs"]];
 
 export default function PronouncePage() {
   const hydrated = useHydrated();
@@ -24,6 +25,7 @@ export default function PronouncePage() {
       </div>
       {tab === "tones" && <Tones />}
       {tab === "trainer" && <Trainer />}
+      {tab === "say" && <SayTrainer />}
       {tab === "chart" && <Chart />}
       {tab === "pairs" && <Pairs />}
     </div>
@@ -61,6 +63,53 @@ function Tones() {
       <div className="card-flat p-4 text-sm">
         <b>Tone changes to know:</b> 不 bù becomes <b>bú</b> before a 4th tone (不是 bú shì) · 一 yī becomes <b>yí</b> before a 4th tone and <b>yì</b> before others (一个 yí gè, 一天 yì tiān) · 3rd + 3rd → 2nd + 3rd (很好 hén hǎo).
       </div>
+    </div>
+  );
+}
+
+/* ---------- say the tones ---------- */
+function SayTrainer() {
+  const chars = useAsync(loadChars, []);
+  const words = useAsync(() => loadLevels([1, 2, 3]), []);
+  const [kind, setKind] = useState<"single" | "pair">("pair");
+  const [items, setItems] = useState<{ zh: string; py: string; en?: string }[] | null>(null);
+  const [i, setI] = useState(0);
+  const [scores, setScores] = useState<number[]>([]);
+
+  const start = () => {
+    if (!chars.data || !words.data) return;
+    const r = rng(Date.now());
+    const pool = kind === "single"
+      ? ([...buildSyllables(chars.data).values()].flatMap((e) => Object.values(e.tones)).filter((x) => x && x.level <= 2) as { ch: string; py: string }[]).map((x) => ({ zh: x.ch, py: x.py }))
+      : tonePairWords(words.data).map((w) => ({ zh: w.zh, py: w.py, en: w.en }));
+    setItems([...pool].sort(() => r() - 0.5).slice(0, 10));
+    setI(0); setScores([]);
+  };
+
+  if (items && items[i]) {
+    const it = items[i];
+    return (
+      <div className="mx-auto max-w-xl">
+        <div className="mb-3 flex items-center gap-3 text-xs text-muted"><span>{i + 1}/{items.length}</span><Progress className="flex-1" value={(i / items.length) * 100} /><button className="underline" onClick={() => setItems(null)}>End</button></div>
+        <div className="card p-6">
+          <SayTones key={it.zh + i} zh={it.zh} py={it.py} en={it.en} onNext={(score) => {
+            if (score !== null) { recordResult(`tone:${it.zh}`, score); setScores((x) => [...x, score]); }
+            setI(i + 1);
+          }} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="card space-y-4 p-5">
+      {items && scores.length > 0 && <p className="text-lg font-semibold">Average tone score: {Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)}%</p>}
+      <p>Say syllables and words out loud and see your pitch drawn against each tone&apos;s shape. Anything you get wrong comes back in practice review.</p>
+      <p className="text-xs text-muted">The tone check runs on this device and works best in a quiet room with clear, unhurried speech. It reads pitch only, so check the sounds themselves with Speak.</p>
+      <div className="flex flex-wrap gap-2">
+        <button className="chip" data-active={kind === "single"} onClick={() => setKind("single")}>Single syllables</button>
+        <button className="chip" data-active={kind === "pair"} onClick={() => setKind("pair")}>Two-syllable words (tone pairs)</button>
+      </div>
+      <button className="btn btn-primary" onClick={start} disabled={!chars.data || !words.data}><Play size={16} /> {chars.data && words.data ? (items ? "Another round" : "Start") : "Loading…"}</button>
     </div>
   );
 }

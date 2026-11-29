@@ -9,7 +9,9 @@ import { PageHeader, Badge, Progress } from "@/components/ui";
 import { useAsync, levelLabel } from "@/lib/data";
 import { clearOffline, downloadForOffline, offlineStatus, offlineSupported } from "@/lib/offline";
 import { getAuthSettings, getSupabase, OAUTH_PROVIDERS, syncConfigured, type AuthSettings, type OAuthProvider } from "@/lib/supabase";
-import { exportData, importData, resetData, todayKey, useAppState, useHydrated } from "@/lib/store";
+import { exportData, getState, importData, resetData, todayKey, useAppState, useHydrated } from "@/lib/store";
+import { storageEstimate } from "@/lib/persist";
+import { Problems } from "@/components/Problems";
 
 export default function Account() {
   const { email, recovery } = useSync();
@@ -22,9 +24,12 @@ export default function Account() {
       <AiSettings />
       <Offline />
       <Backup />
+      <Problems />
     </div>
   );
 }
+
+const mb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(0.1, b / 1e6).toFixed(1)} MB`);
 
 /* ---------- where the data lives ---------- */
 function Storage() {
@@ -33,6 +38,10 @@ function Storage() {
   const { status, email, lastSynced } = useSync();
   const cards = hydrated ? Object.keys(s.cards).length : 0;
   const days = hydrated ? Object.keys(s.log).length : 0;
+  const size = useAsync(async () => {
+    const e = await storageEstimate();
+    return e ? { ...e, progress: new Blob([JSON.stringify(getState())]).size } : null;
+  }, [cards]).data;
   const cloud = !syncConfigured ? "Not set up" : !email ? "Not signed in" : status === "error" ? "Sync error" : status === "syncing" ? "Syncing…" : "Up to date";
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -41,6 +50,7 @@ function Storage() {
         <div className="min-w-0">
           <div className="font-semibold">This device</div>
           <p className="text-sm text-muted">Saved automatically in this browser: {cards} cards, {days} study days. Works without an account.</p>
+          {size && <p className="mt-1 text-xs text-muted">Progress takes about {mb(size.progress)} · this site uses {mb(size.usage)} of the {mb(size.quota)} the browser allows.</p>}
         </div>
       </div>
       <div className="card flex gap-3 p-4">

@@ -4,6 +4,8 @@ export type QuizQ = {
   kind: "meaning" | "word" | "listen";
   word: Word;
   options: string[];
+  /** word id behind each option (for tracking which words get mixed up) */
+  ids: string[];
   answer: number;
 };
 
@@ -43,6 +45,6 @@ export function makeQuiz(words: Word[], pool: Word[], n: number, seed: number): 
     const picks = shuffle(distract, rnd).slice(0, 3);
     const all = shuffle([w, ...picks], rnd);
     const label = (x: Word) => (kind === "meaning" ? x.en : x.zh);
-    return { kind, word: w, options: all.map(label), answer: all.indexOf(w) };
+    return { kind, word: w, options: all.map(label), ids: all.map((x) => x.id), answer: all.indexOf(w) };
   });
 }

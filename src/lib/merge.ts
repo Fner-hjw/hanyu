@@ -20,14 +20,33 @@ export function mergeStates(a: AppState, b: AppState): AppState {
   const log: AppState["log"] = { ...a.log };
   for (const [day, l] of Object.entries(b.log)) {
     const x = log[day];
-    log[day] = x
-      ? {
-          reviews: Math.max(x.reviews, l.reviews),
-          newCards: Math.max(x.newCards, l.newCards),
-          correct: Math.max(x.correct, l.correct),
-          practice: Math.max(x.practice ?? 0, l.practice ?? 0),
-        }
-      : l;
+    if (!x) { log[day] = l; continue; }
+    const merged: AppState["log"][string] = {
+      reviews: Math.max(x.reviews, l.reviews),
+      newCards: Math.max(x.newCards, l.newCards),
+      correct: Math.max(x.correct, l.correct),
+    };
+    // only when either side has it, so merging doesn't invent fields (that would look like a change to sync)
+    if (x.practice !== undefined || l.practice !== undefined) merged.practice = Math.max(x.practice ?? 0, l.practice ?? 0);
+    if (x.sk || l.sk) {
+      const sk: NonNullable<typeof merged.sk> = { ...x.sk };
+      for (const [k, v] of Object.entries(l.sk ?? {}) as [keyof typeof sk, [number, number]][]) {
+        const y = sk[k];
+        sk[k] = y ? [Math.max(y[0], v[0]), Math.max(y[1], v[1])] : v;
+      }
+      merged.sk = sk;
+    }
+    log[day] = merged;
+  }
+
+  const revlog: AppState["revlog"] = { ...(a.revlog ?? {}) };
+  for (const [id, list] of Object.entries(b.revlog ?? {})) {
+    revlog[id] = revlog[id] ? [...new Set([...revlog[id], ...list])].sort((x, y) => x - y).slice(-24) : list;
+  }
+  const confusions: AppState["confusions"] = { ...(a.confusions ?? {}) };
+  for (const [k, c] of Object.entries(b.confusions ?? {})) {
+    const x = confusions[k];
+    confusions[k] = x ? { count: Math.max(x.count, c.count), last: t(x.last) >= t(c.last) ? x.last : c.last } : c;
   }
 
   const dialoguesDone: AppState["dialoguesDone"] = { ...a.dialoguesDone };
@@ -52,6 +71,10 @@ export function mergeStates(a: AppState, b: AppState): AppState {
   return {
     cards,
     log,
+    revlog,
+    fixes: { ...(b.fixes ?? {}), ...(a.fixes ?? {}) },
+    contexts: { ...(b.contexts ?? {}), ...(a.contexts ?? {}) },
+    confusions,
     grammarDone: { ...b.grammarDone, ...a.grammarDone },
     known: { ...b.known, ...a.known },
     notes: { ...b.notes, ...a.notes },
@@ -70,7 +93,11 @@ export function fingerprint(s: AppState): string {
   const sortObj = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).sort(([x], [y]) => (x < y ? -1 : 1)));
   return JSON.stringify({
     cards: sortObj(s.cards),
-    log: sortObj(Object.fromEntries(Object.entries(s.log).map(([k, l]) => [k, { ...l, practice: l.practice ?? 0 }]))),
+    log: sortObj(Object.fromEntries(Object.entries(s.log).map(([k, l]) => [k, { ...l, practice: l.practice ?? 0, sk: l.sk ? sortObj(l.sk) : undefined }]))),
+    revlog: sortObj(s.revlog ?? {}),
+    fixes: sortObj(s.fixes ?? {}),
+    contexts: sortObj(s.contexts ?? {}),
+    confusions: sortObj(s.confusions ?? {}),
     grammarDone: sortObj(s.grammarDone),
     known: sortObj(s.known),
     notes: sortObj(s.notes),

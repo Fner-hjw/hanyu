@@ -7,15 +7,29 @@ import { lookupWithFallback, refineTokens } from "@/lib/dict";
 import { BookmarkCheck, BookmarkPlus } from "lucide-react";
 import { addToBank, removeFromBank, useAppState } from "@/lib/store";
 
+/** the sentence of `text` that contains token `i` – saved with a word so its card shows where you met it */
+function sentenceAt(text: string, tokens: { text: string }[], i: number): string {
+  const chars = [...text];
+  const start = tokens.slice(0, i).reduce((n, t) => n + [...t.text].length, 0);
+  const END = /[。！？!?；;\n]/;
+  let a = start, b = start;
+  while (a > 0 && !END.test(chars[a - 1])) a--;
+  while (b < chars.length && !END.test(chars[b])) b++;
+  return chars.slice(a, Math.min(chars.length, b + 1)).join("").trim();
+}
+
 /** Chinese text with ruby pinyin and tap-a-word glosses. */
 export function Annotated({
   text,
   showPinyin = true,
   size = "text-xl",
+  source,
 }: {
   text: string;
   showPinyin?: boolean;
   size?: string;
+  /** where the text comes from (kept with saved words) */
+  source?: string;
 }) {
   const base = useMemo(() => tokenize(text), [text]);
   const [refined, setRefined] = useState<{ text: string; tokens: typeof base } | null>(null);
@@ -97,7 +111,7 @@ export function Annotated({
             const en = dict?.find((d) => d.word === t.text)?.entries[0]?.[1] ?? dict?.map((d) => `${d.word}: ${d.entries[0]?.[1] ?? ""}`).join(" · ") ?? "";
             return (
               <button type="button" className={`btn btn-sm shrink-0 ${saved ? "text-good" : ""}`} disabled={!saved && dict === null}
-                onClick={() => (saved ? removeFromBank(id) : addToBank(id, { zh: t.text, py: t.py, en }))}
+                onClick={() => (saved ? removeFromBank(id) : addToBank(id, { zh: t.text, py: t.py, en, ex: { zh: sentenceAt(text, tokens, sel!), src: source } }))}
                 aria-label={saved ? "Remove from my words" : "Save to my words"}>
                 {saved ? <BookmarkCheck size={14} /> : <BookmarkPlus size={14} />} {saved ? "Saved" : "Save"}
               </button>

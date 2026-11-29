@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Bot, CheckCircle2, Flag, Languages, Mic, Send, Square, Target } from "lucide-react";
+import { ArrowLeft, Bot, CheckCircle2, Flag, Languages, Mic, Phone, PhoneOff, Send, Square, Target } from "lucide-react";
 import { Annotated } from "@/components/Annotated";
 import { SpeakButton } from "@/components/Speak";
 import { Badge, PageHeader } from "@/components/ui";
@@ -10,7 +10,12 @@ import { SCENARIOS } from "@/data/scenarios";
 import type { Scenario } from "@/data/types";
 import { AiError, chat, parseJson, useAiConfig, type AiConfig, type ChatMsg } from "@/lib/ai";
 import { recognitionSupported, useRecognizer } from "@/lib/speech";
-import { addToBank, logPractice, useAppState, useHydrated } from "@/lib/store";
+import { speak, stopAll } from "@/lib/audio";
+import { pitchSupported, usePitchCapture } from "@/lib/toneCapture";
+import { scoreTones, speakerRef, updateSpeakerRef, type ToneResult } from "@/lib/tones";
+import { ToneFeedback } from "@/components/ToneFeedback";
+import { addToBank, logPractice, removeFix, saveFix, useAppState, useHydrated } from "@/lib/store";
+import { GRAMMAR_TAG_INSTRUCTION, grammarId } from "@/lib/grammarDiag";
 
 const CATS: Record<Scenario["category"], string> = {
   meetings: "Meetings", clients: "Clients", negotiation: "Negotiation", reporting: "Reporting", phone: "Phone", social: "Social", daily: "Daily life",
@@ -140,6 +145,14 @@ function Chat({ sc, cfg, onExit }: { sc: Scenario; cfg: AiConfig; onExit: () => 
   const rec = useRecognizer();
   const heard = rec.alternatives[0] ?? "";
   const [usedHeard, setUsedHeard] = useState<string[] | null>(null);
+  // voice mode: replies are read aloud, then the microphone opens; what you say is sent when you stop
+  const [voice, setVoice] = useState(false);
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const pitch = usePitchCapture();
+  const { stop: stopPitch, start: startPitch } = pitch;
+  const [tones, setTones] = useState<Record<number, ToneResult>>({});
+  const spokenFor = useRef(-1);
+  const listenedFor = useRef<string[] | null>(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, streaming]);
   useEffect(() => () => abort.current?.abort(), []);
@@ -159,6 +172,10 @@ function Chat({ sc, cfg, onExit }: { sc: Scenario; cfg: AiConfig; onExit: () => 
     try {
       const out = await chat(cfg, { system: systemPrompt(sc, level), messages, onText: setStreaming, signal: abort.current.signal, effort: "low", maxTokens: 2000 });
       setTurns((cur) => [...cur, { role: "assistant", raw: out }]);
+      // corrections become review cards, so the same mistake comes back until it's fixed
+      const fix = parseReply(out).fix;
+      const you = next.at(-1)?.raw;
+      if (fix?.better && you && fix.better !== you) saveFix({ you, better: fix.better, why: fix.why, src: "talk" });
     } catch (e) {
       setError(e instanceof AiError ? e.message : String(e));
       // put the message back so it can be resent
@@ -169,6 +186,53 @@ function Chat({ sc, cfg, onExit }: { sc: Scenario; cfg: AiConfig; onExit: () => 
   };
 
   const userCount = turns.filter((t) => t.role === "user").length;
+  const canVoice = recognitionSupported();
+
+  // voice mode, step 1: read the partner's latest reply aloud, then listen
+  useEffect(() => {
+    if (!voice || streaming !== null || review) return;
+    const last = turns.length - 1;
+    if (turns[last]?.role !== "assistant" || spokenFor.current === last) return;
+    spokenFor.current = last;
+    let live = true;
+    void (async () => {
+      await speak(parseReply(turns[last].raw).zh, Math.min(0.95, settings.speed));
+      if (!live) return;
+      setVoiceNote(null);
+      rec.reset();
+      rec.start();
+      if (pitchSupported()) void startPitch();
+    })();
+    return () => { live = false; };
+    // rec is a fresh object each render; its start/reset are what matter
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voice, streaming, turns, review, settings.speed, startPitch]);
+
+  // voice mode, step 2: when the recogniser has your sentence, check its tones and send it
+  useEffect(() => {
+    if (!voice || rec.listening || listenedFor.current === rec.alternatives) return;
+    listenedFor.current = rec.alternatives;
+    const frames = stopPitch();
+    const said = rec.alternatives[0]?.trim();
+    const t = setTimeout(() => {
+      if (!said) { setVoiceNote("Didn't catch that. Tap the mic to try again, or type."); return; }
+      const tr = frames.length ? scoreTones(frames, said, { ref: speakerRef() }) : null;
+      if (tr) { updateSpeakerRef(tr.median); setTones((m) => ({ ...m, [turns.length]: tr })); }
+      setUsedHeard(rec.alternatives);
+      void send(said);
+    }, 0);
+    return () => clearTimeout(t);
+    // send and turns are read at the moment the sentence arrives
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voice, rec.listening, rec.alternatives, stopPitch]);
+
+  const toggleVoice = () => {
+    if (voice) { setVoice(false); stopAll(); rec.stop(); stopPitch(); setVoiceNote(null); return; }
+    // start by reading the current last reply (or listening, if you're due to answer)
+    spokenFor.current = turns[turns.length - 1]?.role === "assistant" ? -1 : turns.length - 1;
+    listenedFor.current = rec.alternatives;
+    setVoice(true);
+  };
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col">
@@ -181,6 +245,11 @@ function Chat({ sc, cfg, onExit }: { sc: Scenario; cfg: AiConfig; onExit: () => 
           {[2, 3, 4, 5, 6].map((l) => <option key={l} value={l}>HSK {l}</option>)}
         </select>
         <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={showPy} onChange={(e) => setShowPy(e.target.checked)} /> Pinyin</label>
+        {canVoice && (
+          <button className={`btn btn-sm ml-auto ${voice ? "btn-primary" : ""}`} onClick={toggleVoice} aria-pressed={voice}>
+            {voice ? <><PhoneOff size={14} /> End voice mode</> : <><Phone size={14} /> Voice mode</>}
+          </button>
+        )}
       </div>
 
       <details className="card-flat mb-4 p-4 text-sm" open={userCount === 0}>
@@ -210,10 +279,12 @@ function Chat({ sc, cfg, onExit }: { sc: Scenario; cfg: AiConfig; onExit: () => 
             return (
               <div key={i} className="flex flex-col items-end gap-1">
                 <div className="han max-w-[85%] rounded-2xl rounded-br-md bg-accent px-4 py-2.5 text-lg text-accent-fg">{t.raw}</div>
+                {tones[i] && <div className="max-w-[85%] rounded-xl border border-line bg-card px-3 py-2"><ToneFeedback result={tones[i]} compact /></div>}
                 {reply && (reply.fix ? (
                   <div className="max-w-[85%] rounded-xl border border-gold/40 bg-gold-soft px-3 py-2 text-sm">
                     <div className="flex items-center gap-2"><span className="han text-base">{reply.fix.better}</span><SpeakButton text={reply.fix.better} size="sm" /></div>
                     {reply.fix.why && <div className="text-xs text-muted">{reply.fix.why}</div>}
+                    <FixSaved you={t.raw} better={reply.fix.better} />
                   </div>
                 ) : (
                   <div className="flex items-center gap-1 text-xs text-good"><CheckCircle2 size={13} /> Natural</div>
@@ -240,7 +311,7 @@ function Chat({ sc, cfg, onExit }: { sc: Scenario; cfg: AiConfig; onExit: () => 
         <Review sc={sc} cfg={cfg} level={level} turns={turns} onClose={() => setReview(null)} />
       ) : (
         <div className="sticky bottom-20 mt-4 space-y-2 lg:bottom-4">
-          {heard && !rec.listening && usedHeard !== rec.alternatives && (
+          {!voice && heard && !rec.listening && usedHeard !== rec.alternatives && (
             <div className="card flex flex-wrap items-center gap-2 p-3 text-sm">
               <span className="text-muted">Heard:</span><span className="han text-base">{heard}</span>
               <span className="ml-auto flex gap-2">
@@ -250,6 +321,13 @@ function Chat({ sc, cfg, onExit }: { sc: Scenario; cfg: AiConfig; onExit: () => 
             </div>
           )}
           {rec.error && <p className="text-sm text-accent">{rec.error}</p>}
+          {voice && (
+            <div className="card flex items-center gap-2 p-3 text-sm" role="status">
+              <Phone size={15} className="text-accent" />
+              {streaming !== null ? "Your partner is answering…" : rec.listening ? <span className="han text-base">{rec.interim || "Listening… speak when you're ready"}</span> : voiceNote ?? "Your partner is speaking…"}
+              {!rec.listening && voiceNote && <button className="btn btn-sm ml-auto" onClick={() => { setVoiceNote(null); rec.reset(); rec.start(); if (pitchSupported()) void startPitch(); }}><Mic size={14} /> Try again</button>}
+            </div>
+          )}
           <form className="card flex items-end gap-2 p-2" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
             {recognitionSupported() && (
               <button type="button" onClick={() => (rec.listening ? rec.stop() : rec.start())} aria-label={rec.listening ? "Stop listening" : "Speak your answer"}
@@ -298,9 +376,17 @@ type Feedback = {
   summary: string;
   score: number;
   goals: { goal: string; met: boolean; note?: string }[];
-  corrections: { you: string; better: string; why: string }[];
+  corrections: { you: string; better: string; why: string; grammar?: string | null }[];
   words: { zh: string; py: string; en: string }[];
 };
+
+/** "saved for review" note under a correction, with a way to drop it */
+function FixSaved({ you, better }: { you: string; better: string }) {
+  const s = useAppState();
+  const id = Object.keys(s.fixes).find((k) => s.fixes[k].you === you && s.fixes[k].better === better);
+  if (!id) return null;
+  return <div className="mt-1 text-[0.7rem] text-muted">Saved to your practice reviews · <button className="underline" onClick={() => removeFix(id)}>don&apos;t review</button></div>;
+}
 
 function Review({ sc, cfg, level, turns, onClose }: { sc: Scenario; cfg: AiConfig; level: number; turns: Turn[]; onClose: () => void }) {
   const bank = useAppState().bank;
@@ -318,14 +404,20 @@ function Review({ sc, cfg, level, turns, onClose }: { sc: Scenario; cfg: AiConfi
           `Return one JSON object with these keys:\n` +
           `"summary": 2-3 English sentences on how the learner did,\n"score": 0-100 for communication and accuracy at their level,\n` +
           `"goals": [{"goal": string, "met": boolean, "note": short English}] for each goal,\n` +
-          `"corrections": up to 5 of the learner's most useful mistakes as [{"you": their Chinese, "better": natural Chinese, "why": short English}],\n` +
-          `"words": 5 useful words or phrases from this situation they should learn, as [{"zh", "py" (pinyin with tone marks), "en"}].`,
+          `"corrections": up to 5 of the learner's most useful mistakes as [{"you": their Chinese, "better": natural Chinese, "why": short English, "grammar": grammar id or null}],\n` +
+          `"words": 5 useful words or phrases from this situation they should learn, as [{"zh", "py" (pinyin with tone marks), "en"}].\n\n` + GRAMMAR_TAG_INSTRUCTION,
       }],
       effort: "medium",
       maxTokens: 4000,
       signal: ctrl.signal,
     }).then(
-      (out) => { const j = parseJson<Feedback>(out); if (j) setFb(j); else setRaw(out); },
+      (out) => {
+        const j = parseJson<Feedback>(out);
+        if (j) {
+          setFb(j);
+          for (const c of j.corrections ?? []) if (c.you && c.better && c.you !== c.better) saveFix({ you: c.you, better: c.better, why: c.why, src: "talk", g: grammarId(c.grammar) });
+        } else setRaw(out);
+      },
       (e) => setError(e instanceof AiError ? e.message : String(e)),
     );
     return () => ctrl.abort();
@@ -362,6 +454,7 @@ function Review({ sc, cfg, level, turns, onClose }: { sc: Scenario; cfg: AiConfi
                     <div className="han text-muted line-through decoration-1">{c.you}</div>
                     <div className="flex items-center gap-2"><span className="han text-base">{c.better}</span><SpeakButton text={c.better} size="sm" /></div>
                     <div className="text-xs text-muted">{c.why}</div>
+                    <FixSaved you={c.you} better={c.better} />
                   </li>
                 ))}
               </ul>

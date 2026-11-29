@@ -11,7 +11,7 @@
  *
  * Bump VERSION when this file's caching rules change; old caches are deleted on activate.
  */
-const VERSION = "v1";
+const VERSION = "v1"; // caching rules only; reminder handlers below don't need a bump
 const C = {
   pages: `hanyu-pages-${VERSION}`,
   rsc: `hanyu-rsc-${VERSION}`,
@@ -38,7 +38,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set(Object.values(C));
+      const keep = new Set([...Object.values(C), REMINDER_CACHE]);
       for (const k of await caches.keys()) if (k.startsWith("hanyu-") && !keep.has(k)) await caches.delete(k);
       await self.clients.claim();
     })(),
@@ -182,6 +182,50 @@ function trim(name) {
     })
     .finally(() => { trimming[name] = false; });
 }
+
+/* ---------- study reminders ----------
+ * The app saves a small snapshot (reminder hour, due times, whether you studied today) to
+ * REMINDER_CACHE. Where Periodic Background Sync is available, this checks it in the background.
+ * Keep the rule in sync with shouldRemind() in src/lib/reminders.ts.
+ */
+const REMINDER_CACHE = "hanyu-reminder";
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+async function checkReminder() {
+  const cache = await caches.open(REMINDER_CACHE);
+  const res = await cache.match("/__reminder.json");
+  if (!res) return;
+  const snap = await res.json();
+  const now = new Date();
+  const due = (snap.due || []).filter((t) => t <= now.getTime()).length;
+  try { if (self.navigator.setAppBadge) { if (due > 0) await self.navigator.setAppBadge(due); else await self.navigator.clearAppBadge(); } } catch { /* unsupported */ }
+  const notified = await cache.match("/__reminded");
+  const notifiedDay = notified ? await notified.text() : "";
+  const today = dayKey(now);
+  if (snap.hour < 0 || now.getHours() < snap.hour || snap.studied === today || notifiedDay === today || due === 0) return;
+  // the in-app check may have notified already today; the tag makes a second one replace it
+  await cache.put("/__reminded", new Response(today));
+  await self.registration.showNotification("Time for Chinese 学中文", {
+    body: `${due} card${due === 1 ? "" : "s"} due. A short session keeps your streak going.`,
+    tag: "hanyu-reminder", icon: "/icon-192.png", data: { url: "/session" },
+  });
+}
+
+self.addEventListener("periodicsync", (event) => {
+  if (event.tag === "hanyu-reminder") event.waitUntil(checkReminder());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const w of wins) if ("focus" in w) { await w.focus(); if ("navigate" in w) await w.navigate(url); return; }
+      await self.clients.openWindow(url);
+    })(),
+  );
+});
 
 /* ---------- messages from the app ---------- */
 self.addEventListener("message", (event) => {

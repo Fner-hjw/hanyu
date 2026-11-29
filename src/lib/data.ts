@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { VOCAB, TOPICS, type Topic } from "@/data/vocab";
+import { FIELDS, fieldById, type FieldId } from "@/data/fields";
 
 /* ---------- unified types ---------- */
 export type Example = { id?: string; zh: string; py: string; en: string };
@@ -88,10 +89,20 @@ export const BIZ_WORDS: Word[] = VOCAB.map((w) => ({
 export { TOPICS };
 
 /* ---------- decks ---------- */
-export type Deck = { id: string; title: string; subtitle: string; kind: "hsk" | "biz"; level?: number; topic?: Topic };
+export type Deck = { id: string; title: string; subtitle: string; kind: "hsk" | "biz" | "field"; level?: number; topic?: Topic; field?: FieldId };
+
+/** a field's words, easier ones first */
+export function fieldWords(id: string): Word[] {
+  const f = fieldById(id);
+  if (!f) return [];
+  const level = new Map(VOCAB.map((w) => [w.id, w.level]));
+  // stable sort: easier words first, list order within a level
+  return BIZ_WORDS.filter((w) => f.topics.includes(w.topic!) || f.also.includes(w.zh)).sort((a, b) => (level.get(a.id) ?? 6) - (level.get(b.id) ?? 6));
+}
 export const DECKS: Deck[] = [
   ...HSK_LEVELS.map((l) => ({ id: `hsk-${l}`, title: levelLabel(l), subtitle: `${LEVEL_SIZES[l].toLocaleString()} words`, kind: "hsk" as const, level: l })),
   { id: "biz-all", title: "Business & finance", subtitle: `${BIZ_WORDS.length} words`, kind: "biz" as const },
+  ...FIELDS.map((f) => ({ id: `field-${f.id}`, title: f.title, subtitle: `${fieldWords(f.id).length} words`, kind: "field" as const, field: f.id })),
   ...(Object.keys(TOPICS) as Topic[]).map((t) => ({
     id: `biz-${t}`, title: TOPICS[t], subtitle: `${BIZ_WORDS.filter((w) => w.topic === t).length} words`, kind: "biz" as const, topic: t,
   })),
@@ -106,6 +117,7 @@ export async function loadDeck(deckId: string): Promise<Word[]> {
   const d = DECKS.find((x) => x.id === deckId);
   if (!d) return [];
   if (d.kind === "hsk") return loadLevel(d.level!);
+  if (d.kind === "field") return fieldWords(d.field!);
   return d.topic ? BIZ_WORDS.filter((w) => w.topic === d.topic) : BIZ_WORDS;
 }
 

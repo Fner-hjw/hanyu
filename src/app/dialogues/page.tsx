@@ -5,6 +5,8 @@ import { useState } from "react";
 import { ALL_DIALOGUES, SCENARIO_LABEL } from "@/data/dialogues-all";
 import { useAppState, useHydrated } from "@/lib/store";
 import { Badge, PageHeader, plural } from "@/components/ui";
+import { CoverageBadge } from "@/components/CoverageBadge";
+import { useLearnedWords } from "@/lib/coverage";
 
 type Kind = "all" | "daily" | "work";
 
@@ -17,6 +19,7 @@ const LEVELS = [...new Set(ALL_DIALOGUES.map((d) => d.level))].sort((a, b) => a 
 
 function Dialogues() {
   const s = useAppState();
+  const known = useLearnedWords(s);
   const [kind, setKind] = useState<Kind>("all");
   const [level, setLevel] = useState<number | null>(null);
 
@@ -54,6 +57,7 @@ function Dialogues() {
                 <Badge>{SCENARIO_LABEL[d.scenario]}</Badge>
                 <Badge>HSK {d.level}</Badge>
                 <span className="text-xs text-muted">{plural(d.lines.length, "line")}</span>
+                <CoverageBadge text={d.lines.map((l) => l.zh).join("")} known={known} />
               </div>
               <p className="line-clamp-2 text-sm text-muted">{d.intro}</p>
               {d.id in s.dialoguesDone && <div className="mt-auto text-sm font-semibold text-good">✓ best {s.dialoguesDone[d.id]}%</div>}

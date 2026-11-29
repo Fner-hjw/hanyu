@@ -10,7 +10,12 @@ export type Topic =
   | "markets"
   | "business"
   | "hr"
-  | "general";
+  | "general"
+  | "office"
+  | "it"
+  | "sales"
+  | "supply"
+  | "legal";
 
 export type Word = {
   id: string;
@@ -37,6 +42,11 @@ export const TOPICS: Record<Topic, string> = {
   business: "Corporate & strategy",
   hr: "HR & office",
   general: "General",
+  office: "Office life",
+  it: "IT & software",
+  sales: "Sales & marketing",
+  supply: "Supply chain & manufacturing",
+  legal: "Legal & compliance",
 };
 
 // [zh, pinyin, english, topic, level, example zh, example en]
@@ -173,8 +183,10 @@ const rows: Row[] = [
 ];
 
 import { PACK_ROWS } from "./vocab-pack";
+import { FIELD_ROWS } from "./vocab-fields";
 
-export const VOCAB: Word[] = [...rows, ...PACK_ROWS].map(([zh, py, en, topic, level, ex, exEn], i) => ({
+// ids follow list order: always append new words at the end
+export const VOCAB: Word[] = [...rows, ...PACK_ROWS, ...FIELD_ROWS].map(([zh, py, en, topic, level, ex, exEn], i) => ({
   id: `w${String(i + 1).padStart(3, "0")}`,
   zh,
   py,

@@ -16,7 +16,7 @@ export const DIALOGUES: Dialogue[] = [
     title: "Quarterly budget review",
     titleZh: "季度预算审核会议",
     scenario: "meetings",
-    level: 5,
+    level: 6,
     intro: "You are in a finance team meeting. The numbers for Q3 are slightly off.",
     lines: [
       { who: "李经理", zh: "好，我们开始吧。今天的议程有两项：第三季度的预算执行情况，还有明年的预算方案。", en: "Okay, let's begin. Today's agenda has two items: Q3 budget execution and next year's budget proposal." },
@@ -67,7 +67,7 @@ export const DIALOGUES: Dialogue[] = [
     title: "A call with a client",
     titleZh: "给客户打电话",
     scenario: "phone",
-    level: 4,
+    level: 6,
     intro: "You call a client about an unpaid invoice. The line is poor.",
     lines: [
       { who: "我", zh: "喂，您好，请问是陈先生吗？我是华信公司财务部的。", en: "Hello, is this Mr. Chen? I'm from the finance department of Huaxin." },
@@ -90,7 +90,7 @@ export const DIALOGUES: Dialogue[] = [
     title: "Reading a follow-up email",
     titleZh: "跟进邮件",
     scenario: "email",
-    level: 5,
+    level: 6,
     intro: "A business email as a reading text. Notice the formal register.",
     lines: [
       { who: "发件人", zh: "王经理，您好！", en: "Dear Manager Wang," },
@@ -109,7 +109,7 @@ export const DIALOGUES: Dialogue[] = [
     title: "Business dinner small talk",
     titleZh: "商务晚宴",
     scenario: "social",
-    level: 5,
+    level: 4,
     intro: "Relationship building (关系) matters. Practise polite, relaxed talk.",
     lines: [
       { who: "客户", zh: "久仰大名！听说你对中国市场很了解。", en: "I've long heard of you! I hear you know the Chinese market well." },

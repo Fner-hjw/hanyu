@@ -4,12 +4,17 @@ import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { getSupabase, syncConfigured, type OAuthProvider } from "@/lib/supabase";
 import { fingerprint, mergeStates } from "@/lib/merge";
-import { DEFAULT_STATE, getState, replaceState, useAppState, type AppState } from "@/lib/store";
+import { syncChunks, type ChunkClient, type SyncMeta } from "@/lib/cloudSync";
+import { shareStats } from "@/lib/classes";
+import { reportProblem } from "@/lib/problems";
+import { DEFAULT_STATE, getState, replaceState, useAppState, whenReady, type AppState } from "@/lib/store";
 
 type Status = "off" | "signed-out" | "idle" | "syncing" | "synced" | "offline" | "error";
 type Ctx = {
   status: Status;
   email: string | null;
+  /** the signed-in user's id (for class and deck features) */
+  userId: string | null;
   error: string | null;
   lastSynced: Date | null;
   syncNow: () => Promise<void>;
@@ -44,13 +49,32 @@ export function passkeyError(e: Error & { code?: string; cause?: unknown }): str
 }
 
 const SyncCtx = createContext<Ctx>({
-  status: "off", email: null, error: null, lastSynced: null,
+  status: "off", email: null, userId: null, error: null, lastSynced: null,
   provider: null, recovery: false, syncNow: async () => {},
   signIn: async () => NOT_SET, signInPassword: async () => NOT_SET, signUp: async () => ({ error: NOT_SET, confirm: false }),
   signInOAuth: async () => NOT_SET, signInPasskey: async () => NOT_SET, resetPassword: async () => NOT_SET, resendConfirmation: async () => NOT_SET, updatePassword: async () => NOT_SET, signOut: async () => {},
   deleteAccount: async () => NOT_SET,
 });
 const back = () => `${window.location.origin}/account`;
+
+type Sb = NonNullable<ReturnType<typeof getSupabase>>;
+const metaKey = (uid: string) => `hanyu:sync:${uid}`;
+const readMeta = (uid: string): SyncMeta => { try { return { lastPull: null, known: {}, ...JSON.parse(localStorage.getItem(metaKey(uid)) ?? "{}") }; } catch { return { lastPull: null, known: {} }; } };
+const writeMeta = (uid: string, m: SyncMeta) => { try { localStorage.setItem(metaKey(uid), JSON.stringify(m)); } catch { /* ignore */ } };
+
+/** the original sync: the whole progress in one row (used until the chunk table exists) */
+async function syncWholeRow(sb: Sb, uid: string) {
+  const { data, error: e } = await sb.from("progress").select("data").eq("user_id", uid).maybeSingle();
+  if (e) throw e;
+  const local = getState();
+  const remote: AppState | null = data?.data ? ({ ...DEFAULT_STATE, ...data.data } as AppState) : null;
+  const merged = remote ? mergeStates(local, remote) : local;
+  if (fingerprint(merged) !== fingerprint(local)) replaceState(merged);
+  if (!remote || fingerprint(merged) !== fingerprint(remote)) {
+    const { error: ue } = await sb.from("progress").upsert({ user_id: uid, data: merged, updated_at: new Date().toISOString() });
+    if (ue) throw ue;
+  }
+}
 export const useSync = () => useContext(SyncCtx);
 
 export function SyncProvider({ children }: { children: React.ReactNode }) {
@@ -90,24 +114,22 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     busy.current = true;
     setStatus("syncing");
     try {
+      // never merge against a half-loaded local state
+      await whenReady();
       do {
         again.current = false;
-        const { data, error: e } = await sb.from("progress").select("data").eq("user_id", uid).maybeSingle();
-        if (e) throw e;
-        const local = getState();
-        const remote: AppState | null = data?.data ? ({ ...DEFAULT_STATE, ...data.data } as AppState) : null;
-        const merged = remote ? mergeStates(local, remote) : local;
-        if (fingerprint(merged) !== fingerprint(local)) replaceState(merged);
-        if (!remote || fingerprint(merged) !== fingerprint(remote)) {
-          const { error: ue } = await sb.from("progress").upsert({ user_id: uid, data: merged, updated_at: new Date().toISOString() });
-          if (ue) throw ue;
-        }
+        // incremental sync when the chunk table exists; the old whole-row sync otherwise
+        const io = { getLocal: getState, setLocal: replaceState, readMeta: () => readMeta(uid), writeMeta: (m: SyncMeta) => writeMeta(uid, m) };
+        if ((await syncChunks(sb as unknown as ChunkClient, uid, io)) === "unavailable") await syncWholeRow(sb, uid);
       } while (again.current);
       setError(null);
       setLastSynced(new Date());
       setStatus("synced");
+      // classes: share this learner's small progress summary with their teachers (no-op if not in a class)
+      void shareStats(sb, uid, getState()).catch(() => {});
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      reportProblem("cloud sync", err);
       setStatus("error");
     } finally {
       busy.current = false;
@@ -198,7 +220,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   }, [sb]);
 
   return (
-    <SyncCtx.Provider value={{
+    <SyncCtx.Provider value={{ userId: uid,
       status, email, error, lastSynced, provider, recovery, syncNow: sync,
       signIn, signInPassword, signUp, signInOAuth, signInPasskey, resetPassword, resendConfirmation, updatePassword, signOut, deleteAccount,
     }}>

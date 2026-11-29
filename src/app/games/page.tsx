@@ -5,7 +5,7 @@ import { Check, Link2, Play, Puzzle, RotateCcw, X, Zap } from "lucide-react";
 import { loadLevel, loadSentences, sentenceAudio, useAsync, type Sentence, type Word } from "@/lib/data";
 import { playUrl, speak, stopAll } from "@/lib/audio";
 import { makeQuiz, rng } from "@/lib/quiz";
-import { addMistake, clearMistake, logPractice, useHydrated } from "@/lib/store";
+import { addConfusion, logPractice, recordResult, useHydrated } from "@/lib/store";
 import { PageHeader, Progress } from "@/components/ui";
 
 const LEVELS = [1, 2, 3, 4, 5, 6];
@@ -142,11 +142,12 @@ function MatchGame({ words, seed, onAgain, onExit }: GameProps & { words: Word[]
       setSelR(null);
       if (next.length === n) {
         logPractice(6);
-        for (const i of involved) addMistake(picked[i].id, "word");
+        for (const i of involved) recordResult(picked[i].id, 0, { practice: false });
       }
     } else {
       setMistakes((m) => m + 1);
       setInvolved((v) => [...new Set([...v, l, r])]);
+      addConfusion(picked[l].id, picked[r].id);
       setFlash(true);
       timer.current = setTimeout(() => { setFlash(false); setSelL(null); setSelR(null); }, 600);
     }
@@ -231,7 +232,8 @@ function BuildGame({ sentences, seed, onAgain, onExit }: GameProps & { sentences
 
   const finish = (ok: boolean) => {
     logPractice(1);
-    if (ok) { clearMistake(`build:${item.s.id}`); setScore((s) => s + 1); } else addMistake(`build:${item.s.id}`, "sentence");
+    recordResult(`build:${item.s.id}`, ok ? 100 : 0, { practice: false });
+    if (ok) setScore((s) => s + 1);
   };
 
   return (
@@ -243,7 +245,7 @@ function BuildGame({ sentences, seed, onAgain, onExit }: GameProps & { sentences
       </div>
       <Progress className="mb-4" value={(i / items.length) * 100} />
       <BuildRound key={item.s.id} item={item} last={i + 1 === items.length} onFinish={finish}
-        onOverride={() => { clearMistake(`build:${item.s.id}`); setScore((x) => x + 1); }} onNext={() => { stopAll(); setI(i + 1); }} />
+        onOverride={() => { recordResult(`build:${item.s.id}`, 100, { practice: false }); setScore((x) => x + 1); }} onNext={() => { stopAll(); setI(i + 1); }} />
     </div>
   );
 }
@@ -338,7 +340,7 @@ function SpeedGame({ words, seed, onAgain, onExit }: GameProps & { words: Word[]
     finished.current = true;
     const t = tallyRef.current;
     logPractice(t.answered);
-    for (const w of t.missed) addMistake(w.id, "word");
+    for (const w of t.missed) recordResult(w.id, 0, { practice: false });
     setDone(true);
   };
 
