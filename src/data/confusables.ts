@@ -10,7 +10,7 @@ export type ConfusableSet = {
   items: { zh: string; py: string; en: string }[];
   /** how to tell them apart, one or two sentences */
   tip: string;
-  drills: { prompt: string; en: string; answer: string; why: string }[];
+  drills: { prompt: string; en: string; answer: string; why: string; /** open question for the native-speaker review */ check?: string }[];
 };
 
 export const CONFUSABLES: ConfusableSet[] = [
@@ -112,13 +112,19 @@ export const CONFUSABLES: ConfusableSet[] = [
     ],
   },
   {
-    id: "c-hui-neng", kind: "words", level: 1, title: "会 or 能",
-    items: [{ zh: "会", py: "huì", en: "can (a learned skill); will (likely)" }, { zh: "能", py: "néng", en: "can (able to, in these circumstances); how much one can do" }],
-    tip: "会 is a skill you've learned, or what is likely to happen. 能 is being able to right now, or how much you can manage.",
+    id: "c-hui-neng", kind: "words", level: 1, title: "会 or 能 or 可以",
+    items: [
+      { zh: "会", py: "huì", en: "can (a learned skill); will (likely)" },
+      { zh: "能", py: "néng", en: "can (physically able, circumstances allow)" },
+      { zh: "可以", py: "kěyǐ", en: "may, can (permission); could (suggestion)" },
+    ],
+    tip: "会 is a skill you've learned, or what's likely to happen. 能 is whether you're able to right now. 可以 gives or asks permission; on its own, “可以。” is the usual way to say yes to a request.",
     drills: [
-      { prompt: "明天＿下雨吗？", en: "Will it rain tomorrow?", answer: "会", why: "Likelihood in the future: 会." },
-      { prompt: "我会开车，可是今天喝了酒，不＿开。", en: "I can drive, but I've had a drink today, so I can't.", answer: "能", why: "The skill is there (会), the circumstances don't allow it: 不能." },
-      { prompt: "他一分钟＿打一百个字。", en: "He can type a hundred characters a minute.", answer: "能", why: "How much someone can do: 能." },
+      { prompt: "放心，明天不＿下雨。", en: "Don't worry, it won't rain tomorrow.", answer: "会", why: "Predicting what will (not) happen: 会." },
+      { prompt: "我会开车，可是今天眼睛不舒服，不＿开。", en: "I can drive, but my eyes are bothering me today, so I can't.", answer: "能", why: "The skill is there (会); the circumstances stop you: 不能." },
+      { prompt: "我的手受伤了，现在不＿写字。", en: "I've hurt my hand, so I can't write right now.", answer: "能", why: "Physically unable at the moment: 不能. 不会写字 would mean never having learned to write.", check: "Is 不可以写字 ruled out here (it would mean not allowed)?" },
+      { prompt: "我＿游泳，是小时候学的。", en: "I can swim: I learned as a child.", answer: "会", why: "A learned skill: 会.", check: "Does 我能游泳，是小时候学的 sound acceptable to you?" },
+      { prompt: "——我用一下你的电脑，行吗？——＿＿。", en: "“Mind if I use your computer?” “Sure.”", answer: "可以", why: "Granting permission on its own: 可以.", check: "Is a bare 能。 ever a natural reply here? (We assume not; 行 would be, but it isn't an option.)" },
     ],
   },
   {
@@ -147,7 +153,7 @@ export const CONFUSABLES: ConfusableSet[] = [
     tip: "刚才 is a time word: it can start a sentence and only means minutes ago. 刚 goes right before the verb and can be followed by a length of time.",
     drills: [
       { prompt: "＿＿你去哪儿了？", en: "Where did you go just now?", answer: "刚才", why: "Only the time word 刚才 can open a sentence." },
-      { prompt: "我们＿认识一个月。", en: "We've only known each other for a month.", answer: "刚", why: "刚 + verb + a length of time; 刚才 can't take a duration." },
+      { prompt: "我们＿认识一个月。", en: "We've only known each other for a month.", answer: "刚", why: "刚 + verb + a length of time; 刚才 can't take a duration.", check: "Natural as 我们刚认识一个月, or would you say 才认识一个月?" },
       { prompt: "他＿＿还在这儿，现在不见了。", en: "He was here a moment ago; now he's gone.", answer: "刚才", why: "Contrasting 'a moment ago' with 'now': 刚才." },
     ],
   },
@@ -168,7 +174,7 @@ export const CONFUSABLES: ConfusableSet[] = [
     drills: [
       { prompt: "今天＿＿＿冷，多穿点儿衣服。", en: "It's a bit cold today; wear more.", answer: "有点儿", why: "Before an adjective, a mild complaint: 有点儿." },
       { prompt: "请说得慢＿＿＿。", en: "Please speak a bit more slowly.", answer: "一点儿", why: "After an adjective, asking for a change: 一点儿." },
-      { prompt: "我想喝＿＿＿水。", en: "I'd like to drink a little water.", answer: "一点儿", why: "Before a noun: 一点儿." },
+      { prompt: "我想喝＿＿＿水。", en: "I'd like to drink a little water.", answer: "一点儿", why: "Before a noun: 一点儿.", check: "Is 我想喝有点儿水 clearly wrong to you (it should be)?" },
     ],
   },
   {
@@ -178,6 +184,107 @@ export const CONFUSABLES: ConfusableSet[] = [
     drills: [
       { prompt: "能＿我一支笔吗？", en: "Could you lend me a pen?", answer: "借", why: "Asking to borrow: 借." },
       { prompt: "这本书我明天＿给你。", en: "I'll give this book back to you tomorrow.", answer: "还", why: "Returning something: 还 huán." },
+    ],
+  },
+  {
+    id: "c-tian-fu", kind: "chars", level: 1, title: "天 or 夫",
+    items: [{ zh: "天", py: "tiān", en: "sky, day" }, { zh: "夫", py: "fū", en: "man, husband" }],
+    tip: "In 夫 the vertical stroke pokes up through the top line (a grown man's hairpin); in 天 the top line sits above everything.",
+    drills: [
+      { prompt: "她的丈＿是医生。", en: "Her husband is a doctor.", answer: "夫", why: "丈夫 = husband." },
+      { prompt: "今＿我们加班。", en: "We're working overtime today.", answer: "天", why: "今天 = today." },
+    ],
+  },
+  {
+    id: "c-qian-gan", kind: "chars", level: 2, title: "千 or 干",
+    items: [{ zh: "千", py: "qiān", en: "thousand" }, { zh: "干", py: "gān / gàn", en: "dry; to do" }],
+    tip: "千 starts with a slanting stroke on top; 干 starts with a flat one.",
+    drills: [
+      { prompt: "这个月的房租是三＿五百块。", en: "This month's rent is 3,500 kuai.", answer: "千", why: "三千五百 = 3,500." },
+      { prompt: "桌子已经擦＿净了。", en: "The table has been wiped clean.", answer: "干", why: "干净 = clean." },
+      { prompt: "你下班以后想＿什么？", en: "What do you want to do after work?", answer: "干", why: "干 (gàn) = to do, in speech." },
+    ],
+  },
+  {
+    id: "c-wu-niu", kind: "chars", level: 1, title: "午 or 牛",
+    items: [{ zh: "午", py: "wǔ", en: "noon" }, { zh: "牛", py: "niú", en: "cow, ox" }],
+    tip: "牛's vertical stroke pokes through the top, like a horn; 午's stops at the top line.",
+    drills: [
+      { prompt: "我们中＿一起吃饭吧。", en: "Let's have lunch together.", answer: "午", why: "中午 = noon." },
+      { prompt: "早上我喝一杯＿奶。", en: "I drink a glass of milk in the morning.", answer: "牛", why: "牛奶 = cow's milk." },
+      { prompt: "下＿三点开会。", en: "The meeting is at 3 p.m.", answer: "午", why: "下午 = afternoon." },
+    ],
+  },
+  {
+    id: "c-bei-jian", kind: "chars", level: 1, title: "贝 or 见",
+    items: [{ zh: "贝", py: "bèi", en: "shell (old money)" }, { zh: "见", py: "jiàn", en: "to see" }],
+    tip: "贝 ends with a short dot; 见 ends with a long stroke that bends and hooks up, like legs walking off to see something.",
+    drills: [
+      { prompt: "明天＿！", en: "See you tomorrow!", answer: "见", why: "明天见 = see you tomorrow." },
+      { prompt: "宝＿，该睡觉了。", en: "Sweetheart, it's time for bed.", answer: "贝", why: "宝贝 = treasure; darling." },
+    ],
+  },
+  {
+    id: "c-wang-yu", kind: "chars", level: 3, title: "王 or 玉",
+    items: [{ zh: "王", py: "wáng", en: "king; a surname" }, { zh: "玉", py: "yù", en: "jade" }],
+    tip: "玉 is 王 with a dot: the gem on the king's belt.",
+    drills: [
+      { prompt: "这是＿经理，我们的新同事。", en: "This is Manager Wang, our new colleague.", answer: "王", why: "王 is a common surname." },
+      { prompt: "晚饭我们吃了＿米。", en: "We had corn for dinner.", answer: "玉", why: "玉米 = corn." },
+    ],
+  },
+  {
+    id: "c-zai-you", kind: "words", level: 2, title: "再 or 又",
+    items: [{ zh: "再", py: "zài", en: "again (not happened yet)" }, { zh: "又", py: "yòu", en: "again (already happened)" }],
+    tip: "又 is for a repeat that has already happened; 再 is for one that hasn't happened yet: plans, requests, suggestions.",
+    drills: [
+      { prompt: "他昨天迟到了，今天＿迟到了。", en: "He was late yesterday, and he's late again today.", answer: "又", why: "The repeat has already happened: 又." },
+      { prompt: "这个问题我们明天＿讨论吧。", en: "Let's discuss this again tomorrow.", answer: "再", why: "A repeat that's still to come: 再." },
+      { prompt: "请＿说一遍。", en: "Please say it once more.", answer: "再", why: "A request for a repeat: 再.", check: "Fine with 遍 here? (It is used in the 次/遍 set's explanation.)" },
+    ],
+  },
+  {
+    id: "c-cong-li", kind: "words", level: 2, title: "从 or 离",
+    items: [{ zh: "从", py: "cóng", en: "from (a starting point)" }, { zh: "离", py: "lí", en: "away from (distance)" }],
+    tip: "离 measures how far apart two places or times are (A 离 B 很近). 从 marks where something starts (从 A 到 B, 从……来).",
+    drills: [
+      { prompt: "我家＿公司很近，走路十分钟。", en: "My home is close to the office: ten minutes on foot.", answer: "离", why: "Distance between two places: 离." },
+      { prompt: "他是＿上海来的。", en: "He came from Shanghai.", answer: "从", why: "The starting point: 从." },
+      { prompt: "现在＿下班还有一个小时。", en: "There's still an hour until the end of work.", answer: "离", why: "Distance in time: 离.", check: "Is 从下班还有一个小时 clearly wrong?" },
+    ],
+  },
+  {
+    id: "c-de", kind: "words", level: 2, title: "的 or 得 or 地",
+    items: [
+      { zh: "的", py: "de", en: "links a description to a noun" },
+      { zh: "得", py: "de", en: "links a verb to how well/how much" },
+      { zh: "地", py: "de", en: "turns a description into an adverb before a verb" },
+    ],
+    tip: "Look at what follows: a noun → 的; a verb → 地. Look at what comes before: a verb with a comment on how it went → 得.",
+    drills: [
+      { prompt: "这是我＿电脑。", en: "This is my computer.", answer: "的", why: "Before a noun: 的." },
+      { prompt: "他说汉语说＿很好。", en: "He speaks Chinese very well.", answer: "得", why: "After the verb, saying how well: 得." },
+      { prompt: "她高兴＿说：“我通过了！”", en: "She said happily: “I passed!”", answer: "地", why: "Describing how she said it, before the verb: 地." },
+    ],
+  },
+  {
+    id: "c-bu-mei", kind: "words", level: 1, title: "不 or 没",
+    items: [{ zh: "不", py: "bù", en: "not (now, future, habits, wishes)" }, { zh: "没", py: "méi", en: "did not, have not (past, 有)" }],
+    tip: "没 says something didn't happen (or hasn't yet), and negates 有. 不 is for the present, the future, habits and choices.",
+    drills: [
+      { prompt: "我昨天＿去上班，我病了。", en: "I didn't go to work yesterday; I was ill.", answer: "没", why: "Something that didn't happen: 没." },
+      { prompt: "明天是周日，我＿上班。", en: "Tomorrow is Sunday; I'm not working.", answer: "不", why: "The future: 不." },
+      { prompt: "对不起，我现在＿有时间。", en: "Sorry, I don't have time right now.", answer: "没", why: "有 is always negated with 没." },
+    ],
+  },
+  {
+    id: "c-ci-bian", kind: "words", level: 3, title: "次 or 遍",
+    items: [{ zh: "次", py: "cì", en: "time, occurrence (how often)" }, { zh: "遍", py: "biàn", en: "time (one complete pass, start to finish)" }],
+    tip: "次 counts how many times something happens. 遍 counts complete runs through something from beginning to end: reading a text, watching a film, saying a sentence.",
+    drills: [
+      { prompt: "我去过上海三＿。", en: "I've been to Shanghai three times.", answer: "次", why: "Counting visits: 次. A trip isn't something you go through from start to end." },
+      { prompt: "这个月我们开了四＿会。", en: "We've had four meetings this month.", answer: "次", why: "Counting occurrences: 次." },
+      { prompt: "这个电影太好看了，我又从头到尾看了一＿。", en: "This film is so good I watched it all the way through again.", answer: "遍", why: "从头到尾 stresses the whole run from start to finish: 遍.", check: "Would 又从头到尾看了一次 sound wrong, or just less typical? If 次 is fine, this drill should go." },
     ],
   },
 ];

@@ -9,7 +9,7 @@ Works offline-first in the browser; optional Supabase sync across devices; insta
 | **Today** | Daily goal ring, streak, due cards, level progress, shortcuts to mistakes and the path; optional daily reminder and due-count app badge |
 | **Daily session** | One guided ~15–20 min flow: due reviews (every skill), new words from the next Path unit, due practice cards, and a skills block weighted toward your weakest skill (and exam sections when an exam is close) |
 | **Path** | HSK 1–9 split into 20-word units: words, real sentences in context (recorded audio), quick quiz, unit flashcards |
-| **Review** | FSRS flashcards over any deck (HSK levels, units, business topics, all due, mistakes, my words); separate memory per skill (recognise, produce, listen); production cards unlock once recognition is stable; leech help (components, look-alikes, more examples, memory hook) for cards forgotten 4+ times; adjustable desired retention |
+| **Review** | FSRS flashcards over any deck (HSK levels, units, business topics, all due, mistakes, my words); separate memory per skill (recognise, produce, listen); production cards unlock once recognition is stable; leech help (components, look-alikes, more examples, memory hook) for cards forgotten 4+ times; adjustable desired retention; scheduler parameters can be fitted to your own review history (Progress) |
 | **Practice review** | Everything missed in Listen, Speak, Write, Grammar, Read, Dialogues, Games, Tests, plus Talk/Compose corrections and studied grammar patterns, scheduled with FSRS and reviewed in place |
 | **Look-alikes** | Contrast sets for look-alike characters and near-synonyms with drills; word pairs you mix up in quizzes and games are collected and drilled |
 | **Vocabulary** | 10,958 HSK 3.1 words + 363 hand-written business & finance words; tone-insensitive search; word sheet with examples, characters, CC-CEDICT senses, notes |
@@ -50,6 +50,8 @@ Derived files in `public/data` and `public/dict` are shared under CC BY-SA 4.0. 
 ```bash
 npx tsx scripts/check-content.mts <ccd.json>   # structure, punctuation, pinyin vs CC-CEDICT, radicals
 npx tsx scripts/check-vocab.mts                 # business-pack pinyin
-for t in study pinyin merge compare syllables shuffle numbers exam; do npx tsx scripts/test-$t.mts; done
+npx tsx scripts/check-confusables.mts                 # look-alikes: readings vs CC-CEDICT, one answer per drill
+npx tsx scripts/review-sheet.mts                      # regenerate docs/native-review-look-alikes.md
+for t in study optimize pinyin merge compare syllables shuffle numbers exam; do npx tsx scripts/test-$t.mts; done
 ```
 Hand-written content (grammar, dialogues, readings, toolkit, business words) was drafted with AI assistance and reviewed; a native-speaker pass is still recommended.

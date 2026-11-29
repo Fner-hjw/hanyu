@@ -52,7 +52,7 @@ function Today() {
           <div className="flex-1">
             <div className="eyebrow">Today&apos;s goal</div>
             <p className="mt-1 text-lg font-semibold">
-              {pct >= 100 ? "Goal complete — wonderful! 太棒了" : due + itemsDue > 0 ? `${plural(due, "card")}${itemsDue ? ` and ${plural(itemsDue, "practice item")}` : ""} waiting for review` : "Start with a few new words"}
+              {pct >= 100 ? "Goal complete — wonderful! 太棒了" : due + itemsDue > 0 ? `${[due && plural(due, "card"), itemsDue && plural(itemsDue, "practice item")].filter(Boolean).join(" and ")} waiting for review` : "Start with a few new words"}
             </p>
             <p className="text-sm text-muted">The daily session mixes reviews, new words from the Path and a bit of every skill. Reviews and practice both count toward your streak.</p>
             <div className="mt-3 flex flex-wrap gap-2">

@@ -151,7 +151,7 @@ function normalize(parsed: unknown): AppState {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Not a progress file");
   const p = parsed as Partial<AppState>;
   const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
-  return {
+  return migrateMistakes({
     ...DEFAULT_STATE,
     cards: obj(p.cards) as AppState["cards"],
     log: obj(p.log) as AppState["log"],
@@ -168,7 +168,22 @@ function normalize(parsed: unknown): AppState {
     readingsDone: obj(p.readingsDone) as AppState["readingsDone"],
     tests: Array.isArray(p.tests) ? p.tests : [],
     settings: { ...DEFAULT_STATE.settings, ...(obj(p.settings) as Partial<AppState["settings"]>) },
-  };
+  });
+}
+
+const SCHEDULABLE = new Set(["listen", "build", "speak", "grammar", "gp", "read", "dlg", "char", "cs", "conf"]);
+/**
+ * Open mistakes logged before every module fed the scheduler have no card, so they would never
+ * come back on their own. Give each one a card that is due right away. Idempotent.
+ */
+export function migrateMistakes(st: AppState): AppState {
+  let cards: AppState["cards"] | null = null;
+  for (const [key, m] of Object.entries(st.mistakes)) {
+    if (st.cards[key] || !(isWordId(key) || SCHEDULABLE.has(key.split(":")[0]))) continue;
+    const due = new Date(m.last);
+    (cards ??= { ...st.cards })[key] = fromCard(createEmptyCard(isNaN(+due) ? new Date() : due));
+  }
+  return cards ? { ...st, cards } : st;
 }
 
 function readStorage() {

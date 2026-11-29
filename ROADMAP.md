@@ -14,7 +14,7 @@ a guided path and progress tracking.
 | 5 | Adaptive placement + generated mock exams, numbers & money trainer, progress & study plan | done |
 | 6 | Mistakes notebook, personal word bank, games, installable app (PWA) | done |
 | 7 (in progress) | Account rework + email/password/OAuth sign-in (done); offline mode (done); AI connection with your own key + conversation partner (/talk) + sentence composition (/compose) (done); more finance readings/dialogues + HSK 4–5 example sentences (done); HSKK speaking test (done); independent content audit (done); examples for every HSK 1–6 word (done) | done |
-| 8 | Study effectiveness: one FSRS store for every module (typed cards, per-skill word memories, practice cards), daily session, leech help, look-alikes, corrections as cards, reader mining, text coverage, retention setting, reminders | done |
+| 8 | Study effectiveness: one FSRS store for every module (typed cards, per-skill word memories, practice cards), daily session, leech help, look-alikes, corrections as cards, reader mining, text coverage, retention setting, reminders; legacy mistakes migrated to cards; FSRS parameter fitting; 27 contrast sets | done (look-alikes awaiting native-speaker review: docs/native-review-look-alikes.md) |
 
 Each phase ends with a green build, lint, browser smoke test and a commit.
 

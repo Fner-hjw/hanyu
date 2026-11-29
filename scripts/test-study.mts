@@ -5,6 +5,7 @@ import {
   reviewCard, saveFix, skillCardId, skillOfMode, skillUnlocked, updateSettings, type AppState, type StoredCard,
 } from "../src/lib/store.ts";
 import { fingerprint, mergeStates } from "../src/lib/merge.ts";
+import { migrateMistakes } from "../src/lib/store.ts";
 import { coverage } from "../src/lib/coverage.ts";
 import { shouldRemind } from "../src/lib/reminders.ts";
 
@@ -124,5 +125,20 @@ assert.ok(!shouldRemind({ ...snap, studied: "2026-11-29" }, null, noon), "not af
 assert.ok(!shouldRemind(snap, "2026-11-29", noon), "once a day");
 assert.ok(!shouldRemind({ ...snap, due: [] }, null, noon), "only with cards due");
 assert.ok(!shouldRemind({ ...snap, hour: -1 }, null, noon), "off");
+
+// ---- old mistakes get cards
+const legacy = S({ mistakes: {
+  "listen:hsk1-0001": { kind: "listen", count: 2, last: "2026-10-01T00:00:00Z" },
+  h9: { kind: "word", count: 1, last: "2026-10-02T00:00:00Z" },
+  "weird:thing": { kind: "sentence", count: 1, last: "2026-10-02T00:00:00Z" },
+}, cards: { h9: card({ due: "2027-01-01T00:00:00Z" }) } });
+const mig = migrateMistakes(legacy);
+assert.ok(mig.cards["listen:hsk1-0001"], "legacy practice mistake gets a card");
+assert.ok(new Date(mig.cards["listen:hsk1-0001"].due) <= new Date(), "due right away");
+assert.equal(mig.cards.h9.due, "2027-01-01T00:00:00Z", "existing cards untouched");
+assert.ok(!mig.cards["weird:thing"], "unknown kinds skipped");
+assert.equal(migrateMistakes(mig), mig, "idempotent");
+replaceState(legacy);
+assert.ok(getState().cards["listen:hsk1-0001"], "applied when state is loaded or synced");
 
 console.log("study tests passed");
