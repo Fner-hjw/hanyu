@@ -6,6 +6,7 @@ import { loadChars, levelLabel, sentenceAudio, useAsync, type Word } from "@/lib
 import { lookup } from "@/lib/dict";
 import { addCards, isKnown, markKnown, setNote, useAppState } from "@/lib/store";
 import { SpeakButton } from "./Speak";
+import { AiExamples } from "./AiExamples";
 import { Badge } from "./ui";
 import { TOPICS } from "@/data/vocab";
 
@@ -69,10 +70,9 @@ function WordDetail({ word, onClose }: { word: Word; onClose: () => void }) {
         ) : s.known[word.id] && <button className="btn btn-sm" onClick={() => markKnown([word.id], false)}>Unmark known</button>}
       </div>
 
-      {word.ex.length > 0 && (
-        <section>
-          <h3 className="eyebrow mb-2">Examples</h3>
-          <div className="space-y-2">
+      <section>
+        <h3 className="eyebrow mb-2">Examples</h3>
+        <div className="space-y-2">
             {word.ex.map((e, i) => (
               <div key={i} className="card-flat flex items-start gap-3 p-3">
                 <SpeakButton text={e.zh} src={e.id ? sentenceAudio(e.id) : undefined} size="sm" className="mt-0.5" />
@@ -83,9 +83,9 @@ function WordDetail({ word, onClose }: { word: Word; onClose: () => void }) {
                 </div>
               </div>
             ))}
-          </div>
-        </section>
-      )}
+          <AiExamples key={word.id} word={word} have={word.ex.length} />
+        </div>
+      </section>
 
       {glyphs.length > 0 && (
         <section>

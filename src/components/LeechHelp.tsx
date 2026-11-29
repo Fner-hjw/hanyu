@@ -5,6 +5,7 @@ import { Lightbulb } from "lucide-react";
 import { loadChars, loadSentences, sentenceAudio, type CharInfo, type Example, type Word } from "@/lib/data";
 import { setNote, useAppState } from "@/lib/store";
 import { SpeakButton } from "./Speak";
+import { AiExamples } from "./AiExamples";
 
 type Help = { parts: { ch: string; info?: CharInfo }[]; lookalikes: { ch: string; py: string; en: string }[]; more: Example[] };
 
@@ -90,6 +91,7 @@ export function LeechHelp({ word }: { word: Word }) {
           </ul>
         </div>
       )}
+      {h && h.more.length < 3 && <div className="mb-2"><AiExamples key={word.id} word={word} have={h.more.length} /></div>}
       <label className="block">
         <span className="eyebrow">Your memory hook</span>
         <textarea className="input mt-1 min-h-16 text-sm" value={text} placeholder="A picture, a story, a sound-alike… whatever makes it stick"
