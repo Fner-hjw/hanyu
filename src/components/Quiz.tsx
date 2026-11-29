@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, RotateCcw, X } from "lucide-react";
 import type { QuizQ } from "@/lib/quiz";
-import { addMistake, clearMistake, logPractice } from "@/lib/store";
+import { addConfusion, logPractice, recordResult } from "@/lib/store";
 import { speak } from "@/lib/audio";
 import { SpeakButton } from "./Speak";
 import { Progress } from "./ui";
@@ -47,8 +47,9 @@ export function Quiz({ questions, onRestart, onDone }: { questions: QuizQ[]; onR
     setPicked(k);
     logPractice(1);
     const ok = k === q.answer;
-    if (ok) { setScore((x) => x + 1); clearMistake(q.word.id); }
-    else { setWrong((w) => [...w, q]); addMistake(q.word.id, "word"); }
+    recordResult(q.word.id, ok ? 100 : 0, { practice: false });
+    if (ok) setScore((x) => x + 1);
+    else { setWrong((w) => [...w, q]); if (q.ids?.[k]) addConfusion(q.word.id, q.ids[k]); }
     if (q.kind !== "listen") speak(q.word.zh, 0.85);
   };
   const next = () => {

@@ -6,7 +6,7 @@ import { loadSentences, sentenceAudio, useAsync, type Sentence } from "@/lib/dat
 import { playUrl, stopAll } from "@/lib/audio";
 import { rng } from "@/lib/quiz";
 import { compareHanzi, comparePinyin, isHanInput, type Compared } from "@/lib/compare";
-import { addMistake, clearMistake, logPractice, useHydrated } from "@/lib/store";
+import { logPractice, recordResult, useHydrated } from "@/lib/store";
 import { Annotated } from "@/components/Annotated";
 import { Marked, ScorePill } from "@/components/Marked";
 import { PageHeader, Progress, plural } from "@/components/ui";
@@ -97,7 +97,7 @@ function Session({ items, pool, mode, slow, setSlow, seed, onExit, onAgain }: {
   }
   const done = (score: number) => {
     logPractice(1);
-    if (score < 60) addMistake(`listen:${item.id}`, "listen"); else clearMistake(`listen:${item.id}`);
+    recordResult(`listen:${item.id}`, score, { practice: false });
     setScores((s) => [...s, score]);
   };
   return (

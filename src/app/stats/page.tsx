@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo } from "react";
-import { PageHeader, Stat } from "@/components/ui";
+import { PageHeader, Progress, Stat } from "@/components/ui";
 import { HSK_LEVELS, LEVEL_SIZES, levelLabel, levelOfId } from "@/lib/levels";
 import { VOCAB } from "@/data/vocab";
 import { ALL_GRAMMAR } from "@/data/grammar-all";
 import { ALL_DIALOGUES } from "@/data/dialogues-all";
 import { READINGS } from "@/data/readings";
-import { isKnown, streak, todayKey, updateSettings, useAppState, useHydrated, type AppState } from "@/lib/store";
+import { AREAS, areaAccuracy, isKnown, streak, todayKey, updateSettings, useAppState, useHydrated, wordCardIds, type AppState } from "@/lib/store";
+import { RetentionSettings } from "@/components/RetentionSettings";
 
 type Log = AppState["log"];
 
@@ -89,7 +90,7 @@ function Stats() {
     const logKeys = Object.keys(s.log);
     const totalReviews = logKeys.reduce((a, k) => a + (s.log[k].reviews ?? 0), 0);
     const totalPractice = logKeys.reduce((a, k) => a + (s.log[k].practice ?? 0), 0);
-    const knownSet = new Set([...Object.keys(s.cards).filter((id) => isKnown(s.cards[id])), ...Object.keys(s.known)]);
+    const knownSet = new Set([...wordCardIds(s).filter((id) => isKnown(s.cards[id])), ...Object.keys(s.known)]);
     const days30 = lastDays(30);
     const rev30 = days30.reduce((a, k) => a + (s.log[k]?.reviews ?? 0), 0);
     const cor30 = days30.reduce((a, k) => a + (s.log[k]?.correct ?? 0), 0);
@@ -104,7 +105,7 @@ function Stats() {
   }, [s]);
 
   const levels = useMemo(() => {
-    const cardIds = Object.keys(s.cards);
+    const cardIds = wordCardIds({ cards: s.cards });
     const knownIds = Object.keys(s.known);
     const rows = HSK_LEVELS.map((l) => {
       const started = new Set([...cardIds, ...knownIds].filter((id) => levelOfId(id) === l));
@@ -120,7 +121,7 @@ function Stats() {
 
   const { targetLevel, examDate, newPerDay } = s.settings;
   const plan = useMemo(() => {
-    const started = new Set([...Object.keys(s.cards), ...Object.keys(s.known)].filter((id) => {
+    const started = new Set([...wordCardIds({ cards: s.cards }), ...Object.keys(s.known)].filter((id) => {
       const l = levelOfId(id);
       return l >= 1 && l <= targetLevel;
     }));
@@ -221,6 +222,10 @@ function Stats() {
         <Stat label="Open mistakes" value={Object.keys(s.mistakes).length} sub="to revisit" />
       </section>
 
+      <SkillAccuracy s={s} />
+
+      <RetentionSettings />
+
       <section className="card p-5">
         <h2 className="mb-1 font-semibold">Study plan</h2>
         <p className="mb-4 text-sm text-muted">Pick a target level and an optional exam date to see how many new words a day you need.</p>
@@ -268,6 +273,30 @@ function Stats() {
         )}
       </section>
     </div>
+  );
+}
+
+function SkillAccuracy({ s }: { s: AppState }) {
+  const acc = areaAccuracy(s, 30);
+  return (
+    <section className="card p-5">
+      <h2 className="mb-1 font-semibold">Accuracy by skill</h2>
+      <p className="mb-4 text-xs text-muted">Share of answers right in the last 30 days, across flashcards and practice. The daily session gives extra time to the weakest.</p>
+      <div className="space-y-3">
+        {AREAS.map(({ id, label }) => {
+          const a = acc[id];
+          return (
+            <div key={id}>
+              <div className="mb-1 flex justify-between gap-2 text-sm">
+                <span className="font-medium">{label}</span>
+                <span className="text-muted">{a.pct === null ? (a.total ? `${a.total} tries, not enough yet` : "not practised yet") : `${a.pct}% · ${a.total} tries`}</span>
+              </div>
+              <Progress value={a.pct ?? 0} tone={a.pct === null ? "sky" : a.pct >= 85 ? "good" : a.pct >= 70 ? "gold" : "accent"} />
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

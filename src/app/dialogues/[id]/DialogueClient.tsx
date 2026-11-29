@@ -13,7 +13,7 @@ import { speak, stopAll } from "@/lib/audio";
 import { compareHanzi, type Compared } from "@/lib/compare";
 import { shuffleOptions } from "@/lib/shuffle";
 import { recognitionSupported, useRecognizer } from "@/lib/speech";
-import { addMistake, logPractice, saveDialogueScore, updateSettings, useAppState, useHydrated } from "@/lib/store";
+import { logPractice, recordResult, saveDialogueScore, updateSettings, useAppState, useHydrated } from "@/lib/store";
 
 type Mode = "read" | "role" | "quiz";
 const ME = "我";
@@ -237,7 +237,7 @@ function MyTurn({ line, speed, dialogueId, index, onScore, onNext }: {
       setReveal(true);
       onScoreRef.current(best.cmp.score);
       logPractice(1);
-      if (best.cmp.score < 60) addMistake(`speak:d:${dialogueId}:${index}`, "sentence");
+      recordResult(`speak:d:${dialogueId}:${index}`, best.cmp.score, { practice: false });
     }, 0);
     return () => clearTimeout(t);
   }, [rec.listening, rec.alternatives, line.zh, dialogueId, index]);
@@ -290,7 +290,7 @@ function Quiz({ d }: { d: Dialogue }) {
     setChecked(true);
     saveDialogueScore(d.id, pct);
     logPractice(qs.length);
-    qs.forEach((q, i) => { if (answers[i] !== q.answer) addMistake(`dlg:${d.id}:${i}`, "sentence"); });
+    qs.forEach((q, i) => recordResult(`dlg:${d.id}:${i}`, answers[i] === q.answer ? 100 : 0, { practice: false }));
   };
 
   return (

@@ -6,15 +6,18 @@ Works offline-first in the browser; optional Supabase sync across devices; insta
 ## What's inside
 | Area | Features |
 |---|---|
-| **Today** | Daily goal ring, streak, due cards, level progress, shortcuts to mistakes and the path |
+| **Today** | Daily goal ring, streak, due cards, level progress, shortcuts to mistakes and the path; optional daily reminder and due-count app badge |
+| **Daily session** | One guided ~15–20 min flow: due reviews (every skill), new words from the next Path unit, due practice cards, and a skills block weighted toward your weakest skill (and exam sections when an exam is close) |
 | **Path** | HSK 1–9 split into 20-word units: words, real sentences in context (recorded audio), quick quiz, unit flashcards |
-| **Review** | FSRS flashcards over any deck (HSK levels, units, business topics, all due, mistakes, my words); recognise / recall / listen / type-pinyin / cloze modes; keyboard shortcuts |
+| **Review** | FSRS flashcards over any deck (HSK levels, units, business topics, all due, mistakes, my words); separate memory per skill (recognise, produce, listen); production cards unlock once recognition is stable; leech help (components, look-alikes, more examples, memory hook) for cards forgotten 4+ times; adjustable desired retention |
+| **Practice review** | Everything missed in Listen, Speak, Write, Grammar, Read, Dialogues, Games, Tests, plus Talk/Compose corrections and studied grammar patterns, scheduled with FSRS and reviewed in place |
+| **Look-alikes** | Contrast sets for look-alike characters and near-synonyms with drills; word pairs you mix up in quizzes and games are collected and drilled |
 | **Vocabulary** | 10,958 HSK 3.1 words + 363 hand-written business & finance words; tone-insensitive search; word sheet with examples, characters, CC-CEDICT senses, notes |
 | **Listen** | 4,354 graded sentences with real recordings (normal/slow); meaning quiz; dictation in 汉字 or pinyin with per-character feedback |
 | **Speak** | Speech-recognition scoring (homophone-tolerant), read-aloud, shadowing, English→Chinese; record & compare your voice |
 | **Pronounce** | Tone contours, tone trainer (single & pairs), pinyin explorer, minimal pairs (zh/z, sh/s, n/l, an/ang…) |
 | **Write** | Stroke order animation, tracing and writing from memory on a 米字格; 100 radicals |
-| **Read** | 24 graded texts (HSK 2–6, 12 workplace/finance) with comprehension; paste-any-text reader with tap-a-word glosses and save-to-my-words |
+| **Read** | Graded texts with comprehension and a “you know N%” coverage badge (filter for the 90–98% sweet spot); paste-any-text reader with tap-a-word glosses; saved words keep the sentence they came from |
 | **Dialogues** | 21 dialogues (daily life + work) with play-all, role-play where you speak your lines, quiz |
 | **Grammar** | 61 patterns HSK 1–6 with pitfalls, examples and drills |
 | **Games** | Match pairs, sentence builder, 60-second speed round |
@@ -47,6 +50,6 @@ Derived files in `public/data` and `public/dict` are shared under CC BY-SA 4.0. 
 ```bash
 npx tsx scripts/check-content.mts <ccd.json>   # structure, punctuation, pinyin vs CC-CEDICT, radicals
 npx tsx scripts/check-vocab.mts                 # business-pack pinyin
-for t in pinyin merge compare syllables shuffle numbers exam; do npx tsx scripts/test-$t.mts; done
+for t in study pinyin merge compare syllables shuffle numbers exam; do npx tsx scripts/test-$t.mts; done
 ```
 Hand-written content (grammar, dialogues, readings, toolkit, business words) was drafted with AI assistance and reviewed; a native-speaker pass is still recommended.

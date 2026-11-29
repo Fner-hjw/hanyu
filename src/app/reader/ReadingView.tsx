@@ -5,7 +5,7 @@ import { Annotated } from "@/components/Annotated";
 import { SpeakButton } from "@/components/Speak";
 import { Badge } from "@/components/ui";
 import { shuffleOptions } from "@/lib/shuffle";
-import { addMistake, logPractice, saveReadingScore } from "@/lib/store";
+import { logPractice, recordResult, saveReadingScore } from "@/lib/store";
 import type { Reading } from "@/data/types";
 
 const SIZES = ["text-lg", "text-xl", "text-2xl"] as const;
@@ -27,7 +27,7 @@ function Questions({ reading }: { reading: Reading }) {
     setChecked(true);
     logPractice(items.length);
     items.forEach((it, i) => {
-      if (picks[i] !== it.answer) addMistake("read:" + reading.id + ":" + i, "sentence");
+      recordResult("read:" + reading.id + ":" + i, picks[i] === it.answer ? 100 : 0, { practice: false });
     });
     saveReadingScore(reading.id, pct);
   }
@@ -104,7 +104,7 @@ export function ReadingView({ reading, onBack }: { reading: Reading; onBack: () 
 
       <article className="card space-y-3 p-4 sm:p-6" aria-label="Reading text">
         {paragraphs.map((p, i) => (
-          <Annotated key={i} text={p} showPinyin={showPy} size={size} />
+          <Annotated key={i} text={p} showPinyin={showPy} size={size} source={reading.titleZh} />
         ))}
       </article>
 

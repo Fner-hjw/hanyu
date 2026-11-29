@@ -7,7 +7,7 @@ import { playUrl, speak, stopAll } from "@/lib/audio";
 import { rng } from "@/lib/quiz";
 import { compareHanzi, type Compared } from "@/lib/compare";
 import { recognitionSupported, useRecognizer, useRecorder } from "@/lib/speech";
-import { addMistake, clearMistake, logPractice, useHydrated } from "@/lib/store";
+import { logPractice, recordResult, useHydrated } from "@/lib/store";
 import { DIALOGUES } from "@/data/dialogues";
 import { DIALOGUES_MORE } from "@/data/dialogues-more";
 import { PHRASES } from "@/data/toolkit";
@@ -151,7 +151,7 @@ function Prompt({ item, mode, onScore, onNext }: { item: Item; mode: Mode; onSco
       setAttempts((n) => n + 1);
       onScoreRef.current(scored.cmp.score);
       logPractice(1);
-      if (scored.cmp.score < 60) addMistake(`speak:${item.key}`, "sentence"); else clearMistake(`speak:${item.key}`);
+      recordResult(`speak:${item.key}`, scored.cmp.score, { practice: false });
     }, 0);
     return () => clearTimeout(t);
   }, [rec.listening, rec.alternatives, item]);

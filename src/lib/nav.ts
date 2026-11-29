@@ -1,6 +1,6 @@
 import {
   CalendarCheck, Route, Layers, BookText, Headphones, Mic, AudioLines, PenLine, BookOpen,
-  MessagesSquare, MessageCircle, SquarePen, Puzzle, ClipboardCheck, Briefcase, NotebookPen, ChartNoAxesColumn, Languages, Gamepad2,
+  MessagesSquare, MessageCircle, SquarePen, Puzzle, Split, Sun, ClipboardCheck, Briefcase, NotebookPen, ChartNoAxesColumn, Languages, Gamepad2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -11,6 +11,7 @@ export const GROUPS: NavGroup[] = ["Study", "Practice", "Tools", "You"];
 /** `ready: false` items are hidden until the feature ships (see ROADMAP.md) */
 export const NAV: NavItem[] = [
   { href: "/", label: "Today", desc: "Your plan, streak and goals", icon: CalendarCheck, group: "Study", ready: true },
+  { href: "/session", label: "Daily session", desc: "One guided 15–20 minute session: reviews, new words, skills", icon: Sun, group: "Study", ready: true },
   { href: "/learn", label: "Path", desc: "HSK 1–9 lessons, unit by unit", icon: Route, group: "Study", ready: true },
   { href: "/flashcards", label: "Review", desc: "Spaced-repetition flashcards", icon: Layers, group: "Study", ready: true },
   { href: "/vocab", label: "Vocabulary", desc: "Browse and search every word", icon: BookText, group: "Study", ready: true },
@@ -23,6 +24,7 @@ export const NAV: NavItem[] = [
   { href: "/dialogues", label: "Dialogues", desc: "Everyday and workplace conversations", icon: MessagesSquare, group: "Practice", ready: true },
   { href: "/compose", label: "Compose", desc: "Write your own sentences and get them checked", icon: SquarePen, group: "Practice", ready: true },
   { href: "/grammar", label: "Grammar", desc: "Patterns with examples and drills", icon: Puzzle, group: "Practice", ready: true },
+  { href: "/confusables", label: "Look-alikes", desc: "Characters and words that are easy to mix up", icon: Split, group: "Practice", ready: true },
   { href: "/games", label: "Games", desc: "Matching, sentence building, speed rounds", icon: Gamepad2, group: "Practice", ready: true },
   { href: "/test", label: "Tests", desc: "Level check and mock exams", icon: ClipboardCheck, group: "Tools", ready: true },
   { href: "/toolkit", label: "Work toolkit", desc: "Emails, phrases, measure words, etiquette", icon: Briefcase, group: "Tools", ready: true },

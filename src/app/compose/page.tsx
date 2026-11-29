@@ -11,7 +11,7 @@ import type { GrammarPoint } from "@/data/types";
 import { AiError, chat, parseJson, useAiConfig } from "@/lib/ai";
 import { compareHanzi, type Compared } from "@/lib/compare";
 import { levelLabel, loadLevel, loadSentences, type Sentence, type Word } from "@/lib/data";
-import { addMistake, logPractice, useAppState, useHydrated } from "@/lib/store";
+import { logPractice, recordResult, removeFix, saveFix, useAppState, useHydrated } from "@/lib/store";
 
 type Mode = "word" | "pattern" | "translate";
 type Task =
@@ -87,6 +87,8 @@ function Exercise({ task, level, onNext }: { task: Task; level: number; onNext: 
   const [checked, setChecked] = useState(false);
   const [ai, setAi] = useState<AiFeedback | null>(null);
   const [aiRaw, setAiRaw] = useState("");
+  const [savedFix, setSavedFix] = useState<string | null>(null);
+  const s = useAppState();
   const [aiBusy, setAiBusy] = useState(false);
   const [aiErr, setAiErr] = useState<string | null>(null);
   const [showEx, setShowEx] = useState(false);
@@ -137,7 +139,9 @@ function Exercise({ task, level, onNext }: { task: Task; level: number; onNext: 
       const j = parseJson<AiFeedback>(out);
       if (j) {
         setAi(j);
-        if (j.verdict === "wrong" && task.mode === "word") addMistake(task.word.id, "word");
+        if (j.verdict === "wrong" && task.mode === "word") recordResult(task.word.id, 0, { practice: false });
+        if (j.verdict !== "correct" && j.corrected && j.corrected !== a)
+          setSavedFix(saveFix({ you: a, better: j.corrected, why: j.explanation, en: task.mode === "translate" ? task.s.e : undefined, src: "compose" }));
       } else setAiRaw(out);
     } catch (e) {
       setAiErr(e instanceof AiError ? e.message : String(e));
@@ -219,6 +223,9 @@ function Exercise({ task, level, onNext }: { task: Task; level: number; onNext: 
                 <div className="flex items-center gap-2"><span className="han text-xl">{ai.corrected}</span><SpeakButton text={ai.corrected} size="sm" /></div>
               )}
               <p className="text-sm">{ai.explanation}</p>
+              {savedFix && s.fixes[savedFix] && (
+                <p className="text-xs text-muted">Saved to your practice reviews, so this correction comes back · <button className="underline" onClick={() => { removeFix(savedFix); setSavedFix(null); }}>don&apos;t review</button></p>
+              )}
               {ai.alternative && ai.alternative !== ai.corrected && (
                 <p className="text-sm text-muted">Also natural: <span className="han text-base text-fg">{ai.alternative}</span></p>
               )}

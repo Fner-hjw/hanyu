@@ -6,7 +6,7 @@ import { SpeakingTest } from "./SpeakingTest";
 import { buildBlock, buildExam, estimateFrom, nextStep, type ExamQ, type Section } from "@/lib/exam";
 import { playUrl, speak, stopAll } from "@/lib/audio";
 import { sentenceAudio } from "@/lib/data";
-import { addMistake, clearMistake, logPractice, saveTest, useAppState, useHydrated, type TestResult } from "@/lib/store";
+import { logPractice, recordResult, saveTest, useAppState, useHydrated, type TestResult } from "@/lib/store";
 import { Badge, PageHeader, Progress } from "@/components/ui";
 
 const SECTION_LABEL: Record<Section, string> = { listening: "Listening", vocabulary: "Vocabulary", grammar: "Grammar", reading: "Reading" };
@@ -140,7 +140,7 @@ function record(qs: ExamQ[], picks: number[]) {
   logPractice(qs.length);
   qs.forEach((q, i) => {
     if (!q.mistake) return;
-    if (picks[i] === q.answer) clearMistake(q.mistake.key); else addMistake(q.mistake.key, q.mistake.kind);
+    recordResult(q.mistake.key, picks[i] === q.answer ? 100 : 0, { practice: false, kind: q.mistake.kind });
   });
 }
 

@@ -10,7 +10,7 @@ import { SCENARIOS } from "@/data/scenarios";
 import type { Scenario } from "@/data/types";
 import { AiError, chat, parseJson, useAiConfig, type AiConfig, type ChatMsg } from "@/lib/ai";
 import { recognitionSupported, useRecognizer } from "@/lib/speech";
-import { addToBank, logPractice, useAppState, useHydrated } from "@/lib/store";
+import { addToBank, logPractice, removeFix, saveFix, useAppState, useHydrated } from "@/lib/store";
 
 const CATS: Record<Scenario["category"], string> = {
   meetings: "Meetings", clients: "Clients", negotiation: "Negotiation", reporting: "Reporting", phone: "Phone", social: "Social", daily: "Daily life",
@@ -159,6 +159,10 @@ function Chat({ sc, cfg, onExit }: { sc: Scenario; cfg: AiConfig; onExit: () => 
     try {
       const out = await chat(cfg, { system: systemPrompt(sc, level), messages, onText: setStreaming, signal: abort.current.signal, effort: "low", maxTokens: 2000 });
       setTurns((cur) => [...cur, { role: "assistant", raw: out }]);
+      // corrections become review cards, so the same mistake comes back until it's fixed
+      const fix = parseReply(out).fix;
+      const you = next.at(-1)?.raw;
+      if (fix?.better && you && fix.better !== you) saveFix({ you, better: fix.better, why: fix.why, src: "talk" });
     } catch (e) {
       setError(e instanceof AiError ? e.message : String(e));
       // put the message back so it can be resent
@@ -214,6 +218,7 @@ function Chat({ sc, cfg, onExit }: { sc: Scenario; cfg: AiConfig; onExit: () => 
                   <div className="max-w-[85%] rounded-xl border border-gold/40 bg-gold-soft px-3 py-2 text-sm">
                     <div className="flex items-center gap-2"><span className="han text-base">{reply.fix.better}</span><SpeakButton text={reply.fix.better} size="sm" /></div>
                     {reply.fix.why && <div className="text-xs text-muted">{reply.fix.why}</div>}
+                    <FixSaved you={t.raw} better={reply.fix.better} />
                   </div>
                 ) : (
                   <div className="flex items-center gap-1 text-xs text-good"><CheckCircle2 size={13} /> Natural</div>
@@ -302,6 +307,14 @@ type Feedback = {
   words: { zh: string; py: string; en: string }[];
 };
 
+/** "saved for review" note under a correction, with a way to drop it */
+function FixSaved({ you, better }: { you: string; better: string }) {
+  const s = useAppState();
+  const id = Object.keys(s.fixes).find((k) => s.fixes[k].you === you && s.fixes[k].better === better);
+  if (!id) return null;
+  return <div className="mt-1 text-[0.7rem] text-muted">Saved to your practice reviews · <button className="underline" onClick={() => removeFix(id)}>don&apos;t review</button></div>;
+}
+
 function Review({ sc, cfg, level, turns, onClose }: { sc: Scenario; cfg: AiConfig; level: number; turns: Turn[]; onClose: () => void }) {
   const bank = useAppState().bank;
   const [fb, setFb] = useState<Feedback | null>(null);
@@ -325,7 +338,13 @@ function Review({ sc, cfg, level, turns, onClose }: { sc: Scenario; cfg: AiConfi
       maxTokens: 4000,
       signal: ctrl.signal,
     }).then(
-      (out) => { const j = parseJson<Feedback>(out); if (j) setFb(j); else setRaw(out); },
+      (out) => {
+        const j = parseJson<Feedback>(out);
+        if (j) {
+          setFb(j);
+          for (const c of j.corrections ?? []) if (c.you && c.better && c.you !== c.better) saveFix({ you: c.you, better: c.better, why: c.why, src: "talk" });
+        } else setRaw(out);
+      },
       (e) => setError(e instanceof AiError ? e.message : String(e)),
     );
     return () => ctrl.abort();
@@ -362,6 +381,7 @@ function Review({ sc, cfg, level, turns, onClose }: { sc: Scenario; cfg: AiConfi
                     <div className="han text-muted line-through decoration-1">{c.you}</div>
                     <div className="flex items-center gap-2"><span className="han text-base">{c.better}</span><SpeakButton text={c.better} size="sm" /></div>
                     <div className="text-xs text-muted">{c.why}</div>
+                    <FixSaved you={c.you} better={c.better} />
                   </li>
                 ))}
               </ul>

@@ -4,7 +4,21 @@ import { useSyncExternalStore } from "react";
 import { createEmptyCard, fsrs, Rating, State, type Card, type Grade } from "ts-fsrs";
 
 const KEY = "hanyu:v1";
-const scheduler = fsrs({ enable_fuzz: true });
+
+/** retention the scheduler aims for when the learner hasn't chosen one */
+export const DEFAULT_RETENTION = 0.9;
+let schedKey = "";
+let sched = fsrs({ enable_fuzz: true });
+/** FSRS scheduler for the learner's retention target and (optionally) their own fitted parameters */
+function scheduler() {
+  const { retention, fsrsW } = state.settings;
+  const k = `${retention}|${fsrsW?.join(",") ?? ""}`;
+  if (k !== schedKey) {
+    schedKey = k;
+    sched = fsrs({ enable_fuzz: true, request_retention: retention || DEFAULT_RETENTION, ...(fsrsW?.length ? { w: fsrsW } : {}) });
+  }
+  return sched;
+}
 
 export type StoredCard = Omit<Card, "due" | "last_review"> & { due: string; last_review?: string };
 
@@ -17,12 +31,70 @@ export type TestResult = {
   byLevel: Record<string, { correct: number; total: number }>;
 };
 
-export type BankWord = { zh: string; py: string; en: string; added: string };
+/** `ex`: the sentence the word was saved from (reader mining) */
+export type BankWord = { zh: string; py: string; en: string; added: string; ex?: { zh: string; en?: string; src?: string } };
 export type Mistake = { count: number; last: string; kind: "word" | "sentence" | "char" | "grammar" | "listen" };
+/** a correction from Talk or Compose, reviewed later as a sentence card (`fix:<id>`) */
+export type Fix = { you: string; better: string; why: string; en?: string; src: "talk" | "compose"; added: string };
+/** two words the learner mixed up (key `idA|idB`, sorted) */
+export type Confusion = { count: number; last: string };
+
+/* ---------- card ids ----------
+ * Each word has up to three cards, one per skill, so recognising a word and producing it
+ * keep separate memories:  `<wordId>` recognise · `p:<wordId>` produce · `e:<wordId>` listen.
+ * Everything else that can be scheduled uses the same key as its mistake entry:
+ *   listen:<sentence> · speak:s|p|d:… · build:<sentence> · grammar:<point>:<n> · gp:<point>
+ *   read:<reading>:<n> · dlg:<dialogue>:<n> · char:<字> · fix:<id> · conf:<idA>|<idB> · cs:<set>:<n>
+ */
+export type Skill = "rec" | "prod" | "ear";
+export const SKILLS: Skill[] = ["rec", "prod", "ear"];
+export const SKILL_LABEL: Record<Skill, string> = { rec: "Recognise", prod: "Produce", ear: "Listen" };
+const SKILL_PREFIX: Record<Skill, string> = { rec: "", prod: "p:", ear: "e:" };
+export const skillCardId = (wordId: string, skill: Skill) => SKILL_PREFIX[skill] + wordId;
+export const isWordId = (id: string) => !id.includes(":") || id.startsWith("bank:");
+export type ParsedCard = { type: "word"; skill: Skill; wordId: string } | { type: "item"; key: string };
+export function parseCardId(id: string): ParsedCard {
+  if (id.startsWith("p:")) return { type: "word", skill: "prod", wordId: id.slice(2) };
+  if (id.startsWith("e:")) return { type: "word", skill: "ear", wordId: id.slice(2) };
+  if (isWordId(id)) return { type: "word", skill: "rec", wordId: id };
+  return { type: "item", key: id };
+}
+/** study modes per skill (the flashcard "direction" setting picks one) */
+export const skillOfMode = (m: AppState["settings"]["direction"]): Skill => (m === "en-zh" || m === "cloze" ? "prod" : m === "listen" ? "ear" : "rec");
+
+/** production cards open once a word has been recognised reliably for a few days */
+export const PROD_UNLOCK_DAYS = 3;
+export function skillUnlocked(s: AppState, wordId: string, skill: Skill): boolean {
+  if (skill === "rec") return true;
+  const c = s.cards[wordId];
+  if (!c || c.state !== State.Review) return false;
+  return skill === "ear" || c.stability >= PROD_UNLOCK_DAYS;
+}
+
+/** cards failed this many times are leeches: they get extra help instead of the same card again */
+export const LEECH_LAPSES = 4;
+export const isLeech = (c?: StoredCard) => !!c && c.lapses >= LEECH_LAPSES;
+
+/* ---------- skills (for accuracy tracking and the daily session) ---------- */
+export type SkillArea = "vocab" | "recall" | "listening" | "speaking" | "grammar" | "reading" | "writing";
+export const AREAS: { id: SkillArea; label: string }[] = [
+  { id: "vocab", label: "Word recognition" }, { id: "recall", label: "Word recall" }, { id: "listening", label: "Listening" },
+  { id: "speaking", label: "Speaking" }, { id: "grammar", label: "Grammar" }, { id: "reading", label: "Reading" }, { id: "writing", label: "Writing" },
+];
+export function areaOf(id: string): SkillArea {
+  const p = parseCardId(id);
+  if (p.type === "word") return p.skill === "rec" ? "vocab" : p.skill === "prod" ? "recall" : "listening";
+  const kind = id.split(":")[0];
+  return ({ listen: "listening", speak: "speaking", build: "grammar", grammar: "grammar", gp: "grammar", read: "reading", dlg: "reading", char: "writing", fix: "recall", conf: "vocab", cs: "vocab" } as Record<string, SkillArea>)[kind] ?? "vocab";
+}
 
 export type AppState = {
   cards: Record<string, StoredCard>;
-  log: Record<string, { reviews: number; newCards: number; correct: number; practice?: number }>;
+  log: Record<string, DayLog>;
+  /** review history per card for fitting FSRS: each entry is minutes-since-epoch × 10 + rating */
+  revlog: Record<string, number[]>;
+  fixes: Record<string, Fix>;
+  confusions: Record<string, Confusion>;
   /** word ids the learner marked as already known (excluded from queues) */
   known: Record<string, true>;
   notes: Record<string, string>;
@@ -42,12 +114,23 @@ export type AppState = {
     deck: string;
     targetLevel: number;
     examDate: string; // ISO date or ""
+    /** desired retention, 0.75–0.97 */
+    retention: number;
+    /** FSRS parameters fitted to this learner's reviews (null = defaults) */
+    fsrsW: number[] | null;
+    /** daily reminder: hour of day (0–23), or -1 when off */
+    reminderHour: number;
   };
 };
+/** `sk`: attempts per skill area that day, as [right, total] */
+export type DayLog = { reviews: number; newCards: number; correct: number; practice?: number; sk?: Partial<Record<SkillArea, [number, number]>> };
 
 export const DEFAULT_STATE: AppState = {
   cards: {},
   log: {},
+  revlog: {},
+  fixes: {},
+  confusions: {},
   known: {},
   notes: {},
   mistakes: {},
@@ -57,7 +140,7 @@ export const DEFAULT_STATE: AppState = {
   dialoguesDone: {},
   readingsDone: {},
   tests: [],
-  settings: { newPerDay: 10, direction: "zh-en", showPinyin: true, speed: 0.9, dailyGoal: 30, deck: "hsk-4", targetLevel: 5, examDate: "" },
+  settings: { newPerDay: 10, direction: "zh-en", showPinyin: true, speed: 0.9, dailyGoal: 30, deck: "hsk-4", targetLevel: 5, examDate: "", retention: DEFAULT_RETENTION, fsrsW: null, reminderHour: -1 },
 };
 
 let state: AppState = DEFAULT_STATE;
@@ -72,6 +155,9 @@ function normalize(parsed: unknown): AppState {
     ...DEFAULT_STATE,
     cards: obj(p.cards) as AppState["cards"],
     log: obj(p.log) as AppState["log"],
+    revlog: obj(p.revlog) as AppState["revlog"],
+    fixes: obj(p.fixes) as AppState["fixes"],
+    confusions: obj(p.confusions) as AppState["confusions"],
     known: obj(p.known) as AppState["known"],
     notes: obj(p.notes) as AppState["notes"],
     mistakes: obj(p.mistakes) as AppState["mistakes"],
@@ -154,7 +240,7 @@ function fromCard(c: Card): StoredCard {
 
 export function previewIntervals(id: string, s: AppState): Record<Grade, string> {
   const card = s.cards[id] ? toCard(s.cards[id]) : createEmptyCard();
-  const rec = scheduler.repeat(card, new Date());
+  const rec = scheduler().repeat(card, new Date());
   const fmt = (c: Card) => {
     const mins = (c.due.getTime() - Date.now()) / 60000;
     if (mins < 60) return `${Math.max(1, Math.round(mins))}m`;
@@ -170,27 +256,125 @@ export function previewIntervals(id: string, s: AppState): Record<Grade, string>
   } as Record<Grade, string>;
 }
 
+const isPass = (r: Grade) => r >= Rating.Good;
+function tally(log: DayLog, id: string, ok: boolean): DayLog {
+  const a = areaOf(id);
+  const [r, t] = log.sk?.[a] ?? [0, 0];
+  return { ...log, sk: { ...log.sk, [a]: [r + (ok ? 1 : 0), t + 1] } };
+}
+const REVLOG_MAX = 40; // per card; older entries matter little for fitting
+function withRevlog(id: string, rating: Grade, at: Date) {
+  const list = state.revlog[id] ?? [];
+  const entry = Math.round(at.getTime() / 60000) * 10 + rating;
+  return { ...state.revlog, [id]: [...list, entry].slice(-REVLOG_MAX) };
+}
+export const revlogEntry = (n: number) => ({ at: Math.floor(n / 10) * 60000, rating: (n % 10) as Grade });
+
+/** grade one card. `asReview: false` for practice results, which are logged as practice by the caller */
+function grade(id: string, rating: Grade, asReview = true) {
+  const existing = state.cards[id];
+  const p = parseCardId(id);
+  const isNew = !existing && p.type === "word" && p.skill === "rec";
+  const now = new Date();
+  const card = existing ? toCard(existing) : createEmptyCard(now);
+  const next = scheduler().repeat(card, now)[rating].card;
+  const day = todayKey();
+  let prev: DayLog = state.log[day] ?? { reviews: 0, newCards: 0, correct: 0 };
+  if (asReview) {
+    prev = tally({ ...prev, reviews: prev.reviews + 1, newCards: prev.newCards + (isNew ? 1 : 0), correct: prev.correct + (isPass(rating) ? 1 : 0) }, id, isPass(rating));
+  }
+  return { cards: { ...state.cards, [id]: fromCard(next) }, log: { ...state.log, [day]: prev }, revlog: withRevlog(id, rating, now) };
+}
+
 export function reviewCard(id: string, rating: Grade) {
   load();
-  const existing = state.cards[id];
-  const isNew = !existing;
-  const card = existing ? toCard(existing) : createEmptyCard();
-  const next = scheduler.repeat(card, new Date())[rating].card;
+  const g = grade(id, rating);
+  let mistakes = state.mistakes;
+  const p = parseCardId(id);
+  // the open-mistakes list follows the scheduler: fail → listed, pass → cleared
+  const mkey = p.type === "word" ? (p.skill === "rec" ? p.wordId : null) : p.key;
+  if (mkey && rating === Rating.Again) mistakes = bump(mistakes, mkey, kindOf(mkey));
+  else if (mkey && isPass(rating) && mistakes[mkey]) { mistakes = { ...mistakes }; delete mistakes[mkey]; }
+  commit({ ...state, ...g, mistakes });
+}
+
+const kindOf = (key: string): Mistake["kind"] => {
+  const k = key.split(":")[0];
+  return isWordId(key) || k === "conf" || k === "cs" ? "word" : k === "char" ? "char" : k === "grammar" || k === "gp" ? "grammar" : k === "listen" ? "listen" : "sentence";
+};
+function bump(m: AppState["mistakes"], key: string, kind: Mistake["kind"]) {
+  return { ...m, [key]: { kind, count: (m[key]?.count ?? 0) + 1, last: new Date().toISOString() } };
+}
+
+/**
+ * The single entry point for results from practice (listening, speaking, writing, grammar,
+ * quizzes, games, readings…). `pct` is 0–100.
+ *  - below 60 is a miss: it is listed under Mistakes and scheduled with FSRS (a card is created
+ *    if needed), so it comes back on its own;
+ *  - 60–84 is shaky, 85+ is solid: existing cards are graded Hard/Good, mistakes are cleared.
+ * Word ids only take misses (a quiz isn't a substitute for the word's scheduled review).
+ * Counts as practice toward the daily goal unless `practice: false` (the caller logs it already).
+ * `schedule: true` creates a card even on a pass (used for grammar patterns once studied).
+ */
+export function recordResult(key: string, pct: number, opts: { practice?: boolean; kind?: Mistake["kind"]; schedule?: boolean } = {}) {
+  load();
+  const rating: Grade = pct < 60 ? Rating.Again : pct < 85 ? Rating.Hard : Rating.Good;
+  const ok = rating !== Rating.Again;
+  const isWord = isWordId(key);
+  let next: AppState = state;
+  // `schedule`: always keep a card for this item (grammar patterns), not only after a miss
+  if (!ok || (!isWord && (state.cards[key] || opts.schedule))) next = { ...next, ...grade(key, rating, false) };
   const day = todayKey();
-  const prev = state.log[day] ?? { reviews: 0, newCards: 0, correct: 0 };
-  commit({
-    ...state,
-    cards: { ...state.cards, [id]: fromCard(next) },
-    log: {
-      ...state.log,
-      [day]: {
-        ...prev,
-        reviews: prev.reviews + 1,
-        newCards: prev.newCards + (isNew ? 1 : 0),
-        correct: prev.correct + (rating >= Rating.Good ? 1 : 0),
-      },
-    },
-  });
+  const prev: DayLog = next.log[day] ?? { reviews: 0, newCards: 0, correct: 0 };
+  const logged = tally({ ...prev, practice: (prev.practice ?? 0) + (opts.practice === false ? 0 : 1) }, key, ok);
+  let mistakes = next.mistakes;
+  if (!ok) mistakes = bump(mistakes, key, opts.kind ?? kindOf(key));
+  else if (mistakes[key]) { mistakes = { ...mistakes }; delete mistakes[key]; }
+  commit({ ...next, log: { ...next.log, [day]: logged }, mistakes });
+}
+
+/** remember that the learner picked word `b` when the answer was `a` (and grade `a` as missed) */
+export function addConfusion(a: string, b: string) {
+  load();
+  if (a === b) return;
+  const key = [a, b].sort().join("|");
+  const prev = state.confusions[key];
+  const count = (prev?.count ?? 0) + 1;
+  const confusions = { ...state.confusions, [key]: { count, last: new Date().toISOString() } };
+  // a pair mixed up twice gets its own contrast card, so it comes back until it's sorted out
+  const cid = `conf:${key}`;
+  const g = count >= 2 && !state.cards[cid] ? grade(cid, Rating.Again, false) : {};
+  commit({ ...state, ...g, confusions });
+}
+
+/** keep an AI correction as a card that comes back for review */
+export function saveFix(f: Omit<Fix, "added">): string {
+  load();
+  const id = "fix:" + hash(f.better + "|" + f.you);
+  if (!state.fixes[id]) {
+    const g = grade(id, Rating.Again, false);
+    commit({ ...state, ...g, fixes: { ...state.fixes, [id]: { ...f, added: new Date().toISOString() } } });
+  }
+  return id;
+}
+export function removeFix(id: string) {
+  load();
+  const fixes = { ...state.fixes }; delete fixes[id];
+  const cards = { ...state.cards }; delete cards[id];
+  commit({ ...state, fixes, cards });
+}
+export const fixId = (better: string, you: string) => "fix:" + hash(better + "|" + you);
+function hash(str: string) {
+  let h = 2166136261;
+  for (const ch of str) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/** drop a card (e.g. a practice card the learner no longer wants) */
+export function removeCard(id: string) {
+  load();
+  const cards = { ...state.cards }; delete cards[id];
+  commit({ ...state, cards });
 }
 
 /** put words into the review queue right away (bypasses the daily new-card limit) */
@@ -255,11 +439,7 @@ export function setNote(id: string, note: string) {
   if (note.trim()) notes[id] = note; else delete notes[id];
   commit({ ...state, notes });
 }
-export function addMistake(key: string, kind: Mistake["kind"]) {
-  load();
-  const prev = state.mistakes[key];
-  commit({ ...state, mistakes: { ...state.mistakes, [key]: { kind, count: (prev?.count ?? 0) + 1, last: new Date().toISOString() } } });
-}
+/** take an item off the open-mistakes list (its card keeps its schedule) */
 export function clearMistake(key: string) {
   load();
   const mistakes = { ...state.mistakes };
@@ -298,16 +478,26 @@ export function resetData() {
 export function buildQueue(
   s: AppState,
   words: { id: string }[],
-  opts: { newLimit: number },
+  opts: { newLimit: number; skill?: Skill; unlockLimit?: number },
 ): { due: string[]; fresh: string[] } {
+  const skill = opts.skill ?? "rec";
   const now = Date.now();
   const due = words
-    .filter((w) => s.cards[w.id] && new Date(s.cards[w.id].due).getTime() <= now)
-    .sort((a, b) => +new Date(s.cards[a.id].due) - +new Date(s.cards[b.id].due))
-    .map((w) => w.id);
-  const newToday = s.log[todayKey()]?.newCards ?? 0;
-  const room = Math.max(0, opts.newLimit - newToday);
-  const fresh = words.filter((w) => !s.cards[w.id] && !s.known[w.id]).slice(0, room).map((w) => w.id);
+    .map((w) => skillCardId(w.id, skill))
+    .filter((id) => s.cards[id] && new Date(s.cards[id].due).getTime() <= now)
+    .sort((a, b) => +new Date(s.cards[a].due) - +new Date(s.cards[b].due));
+  let fresh: string[];
+  if (skill === "rec") {
+    const newToday = s.log[todayKey()]?.newCards ?? 0;
+    const room = Math.max(0, opts.newLimit - newToday);
+    fresh = words.filter((w) => !s.cards[w.id] && !s.known[w.id]).slice(0, room).map((w) => w.id);
+  } else {
+    // produce/listen cards aren't new words: they open as the recognition card matures
+    fresh = words
+      .filter((w) => !s.cards[skillCardId(w.id, skill)] && skillUnlocked(s, w.id, skill))
+      .slice(0, opts.unlockLimit ?? 15)
+      .map((w) => skillCardId(w.id, skill));
+  }
   return { due, fresh };
 }
 
@@ -324,10 +514,37 @@ export function streak(s: AppState): number {
 }
 
 export const isKnown = (c?: StoredCard) => !!c && c.state === State.Review && c.stability >= 7;
+/** recognition cards only (one per word) */
+export const wordCardIds = (s: Pick<AppState, "cards">) => Object.keys(s.cards).filter((id) => !id.includes(":") || id.startsWith("bank:"));
+/** words the learner can be expected to recognise in a text: reviewed at least once successfully, or marked known */
+export const isLearned = (s: AppState, id: string) => !!s.known[id] || (!!s.cards[id] && (s.cards[id].state === State.Review || s.cards[id].state === State.Relearning));
 
-/** number of cards due now (optionally limited to a set of ids) */
-export function dueCount(s: AppState, ids?: Iterable<string>): number {
+/** number of cards due now (optionally limited to a set of ids, or to word / practice cards) */
+export function dueCount(s: AppState, ids?: Iterable<string> | "words" | "items"): number {
   const now = Date.now();
-  const list = ids ? [...ids].filter((id) => s.cards[id]) : Object.keys(s.cards);
+  const all = Object.keys(s.cards);
+  const list = ids === "words" ? all.filter((id) => parseCardId(id).type === "word")
+    : ids === "items" ? all.filter((id) => parseCardId(id).type === "item")
+    : ids ? [...ids].filter((id) => s.cards[id]) : all;
   return list.filter((id) => new Date(s.cards[id].due).getTime() <= now).length;
 }
+/** ids of practice cards (everything that isn't a word card) due now, most overdue first */
+export function dueItems(s: AppState): string[] {
+  const now = Date.now();
+  return Object.keys(s.cards)
+    .filter((id) => parseCardId(id).type === "item" && new Date(s.cards[id].due).getTime() <= now)
+    .sort((a, b) => +new Date(s.cards[a].due) - +new Date(s.cards[b].due));
+}
+/** accuracy per skill area over the last `days` days: null where there were fewer than `min` attempts */
+export function areaAccuracy(s: AppState, days = 30, min = 5): Record<SkillArea, { ok: number; total: number; pct: number | null }> {
+  const out = Object.fromEntries(AREAS.map((a) => [a.id, { ok: 0, total: 0, pct: null as number | null }])) as Record<SkillArea, { ok: number; total: number; pct: number | null }>;
+  const d = new Date();
+  for (let i = 0; i < days; i++) {
+    const sk = s.log[todayKey(d)]?.sk;
+    if (sk) for (const [a, [ok, t]] of Object.entries(sk) as [SkillArea, [number, number]][]) { out[a].ok += ok; out[a].total += t; }
+    d.setDate(d.getDate() - 1);
+  }
+  for (const a of Object.values(out)) a.pct = a.total >= min ? Math.round((a.ok / a.total) * 100) : null;
+  return out;
+}
+export const totalRevlog = (s: AppState) => Object.values(s.revlog).reduce((a, l) => a + l.length, 0);

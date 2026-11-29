@@ -7,6 +7,7 @@ import { ChevronDown, CloudOff, Ellipsis, Flame, UserRound, CalendarCheck, Layer
 import { GROUPS, NAV, visibleNav, type NavItem } from "@/lib/nav";
 import { useSync } from "./SyncProvider";
 import { registerServiceWorker, useOnline } from "@/lib/offline";
+import { Reminders } from "./Reminders";
 import { streak, useAppState, useHydrated } from "@/lib/store";
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
@@ -43,6 +44,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="lg:grid lg:grid-cols-[16.5rem_1fr]">
+      <Reminders />
       {/* ---- desktop sidebar ---- */}
       <aside className="sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-line bg-card2/60 px-4 py-5 lg:flex">
         <Link href="/" className="mb-4 flex items-center gap-3 px-2">

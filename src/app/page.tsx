@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Flame, Layers, Sparkles, Target, Trophy } from "lucide-react";
+import { ArrowRight, Flame, Layers, Play, Sparkles, Target, Trophy } from "lucide-react";
 import { PageHeader, Progress, Ring, Stat, plural } from "@/components/ui";
 import { HSK_LEVELS, LEVEL_SIZES, levelLabel, levelOfId, BIZ_WORDS } from "@/lib/data";
 import { visibleNav } from "@/lib/nav";
-import { dueCount, isKnown, streak, todayKey, updateSettings, useAppState, useHydrated } from "@/lib/store";
+import { ReminderSetting } from "@/components/ReminderSetting";
+import { dueCount, isKnown, streak, todayKey, updateSettings, useAppState, useHydrated, wordCardIds } from "@/lib/store";
 
 export default function Home() {
   const hydrated = useHydrated();
@@ -19,8 +20,9 @@ function greeting() {
 
 function Today() {
   const s = useAppState();
-  const ids = Object.keys(s.cards);
-  const due = dueCount(s);
+  const ids = wordCardIds(s);
+  const due = dueCount(s, "words");
+  const itemsDue = dueCount(s, "items");
   const log = s.log[todayKey()];
   const done = (log?.reviews ?? 0) + (log?.practice ?? 0);
   const goal = s.settings.dailyGoal;
@@ -50,12 +52,13 @@ function Today() {
           <div className="flex-1">
             <div className="eyebrow">Today&apos;s goal</div>
             <p className="mt-1 text-lg font-semibold">
-              {pct >= 100 ? "Goal complete — wonderful! 太棒了" : due > 0 ? `${due} card${due === 1 ? "" : "s"} waiting for review` : "Start with a few new words"}
+              {pct >= 100 ? "Goal complete — wonderful! 太棒了" : due + itemsDue > 0 ? `${plural(due, "card")}${itemsDue ? ` and ${plural(itemsDue, "practice item")}` : ""} waiting for review` : "Start with a few new words"}
             </p>
-            <p className="text-sm text-muted">Reviews and practice both count toward your streak.</p>
+            <p className="text-sm text-muted">The daily session mixes reviews, new words from the Path and a bit of every skill. Reviews and practice both count toward your streak.</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link href="/flashcards" className="btn btn-primary"><Layers size={16} /> {due > 0 ? "Review now" : "Learn new words"}</Link>
-              <Link href="/learn" className="btn">Continue the path</Link>
+              <Link href="/session" className="btn btn-primary"><Play size={16} /> Daily session</Link>
+              <Link href="/flashcards" className="btn"><Layers size={16} /> {due > 0 ? "Review only" : "Flashcards"}</Link>
+              {itemsDue > 0 && <Link href="/practice/review" className="btn">{plural(itemsDue, "practice card")}</Link>}
               {Object.keys(s.mistakes).length > 0 && <Link href="/mistakes" className="btn">{plural(Object.keys(s.mistakes).length, "mistake")} to revisit</Link>}
             </div>
           </div>
@@ -63,7 +66,7 @@ function Today() {
         <div className="grid grid-cols-2 gap-3">
           <Stat label="Streak" value={days} sub={days === 1 ? "day" : "days"} icon={<Flame size={16} className={days ? "text-gold" : ""} />} />
           <Stat label="Known" value={known} sub="words" icon={<Trophy size={16} />} />
-          <Stat label="Due" value={due} sub="cards" icon={<Target size={16} />} />
+          <Stat label="Due" value={due + itemsDue} sub={itemsDue ? `${due} words · ${itemsDue} practice` : "cards"} icon={<Target size={16} />} />
           <Stat label="Started" value={ids.length} sub="words" icon={<Sparkles size={16} />} />
         </div>
       </section>
@@ -156,6 +159,7 @@ function Today() {
               {[10, 20, 30, 50, 80, 120].map((n) => <option key={n}>{n}</option>)}
             </select>
           </label>
+          <ReminderSetting />
         </div>
         <p className="mt-4 text-sm text-muted">
           Backup, restore and cross-device sync are under <Link href="/account" className="font-semibold text-accent">Account</Link>.

@@ -8,7 +8,7 @@ import { Annotated } from "@/components/Annotated";
 import { SpeakButton } from "@/components/Speak";
 import { PageHeader, Progress, Empty } from "@/components/ui";
 import { shuffleOptions } from "@/lib/shuffle";
-import { addMistake, clearMistake, logPractice, markGrammar, useAppState, useHydrated } from "@/lib/store";
+import { logPractice, markGrammar, recordResult, useAppState, useHydrated } from "@/lib/store";
 
 const LEVELS = [1, 2, 3, 4, 5, 6] as const;
 
@@ -25,9 +25,13 @@ function Practice({ point }: { point: GrammarPoint }) {
     setPicked(next);
     logPractice(1);
     const key = `grammar:${point.id}:${i}`;
-    if (choice === shuffled[i].answer) clearMistake(key);
-    else addMistake(key, "grammar");
-    if (point.exercises.every((_, k) => next[k] !== undefined)) markGrammar(point.id);
+    recordResult(key, choice === shuffled[i].answer ? 100 : 0, { practice: false });
+    if (point.exercises.every((_, k) => next[k] !== undefined)) {
+      markGrammar(point.id);
+      // the pattern itself goes on a schedule, so studied grammar comes back for review
+      const right = point.exercises.filter((_, k) => next[k] === shuffled[k].answer).length;
+      recordResult(`gp:${point.id}`, Math.round((right / point.exercises.length) * 100), { practice: false, schedule: true });
+    }
   };
 
   return (

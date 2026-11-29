@@ -7,6 +7,7 @@ import { ALL_GRAMMAR } from "@/data/grammar-all";
 import { ALL_DIALOGUES } from "@/data/dialogues-all";
 import { READINGS } from "@/data/readings";
 import { PHRASES } from "@/data/toolkit";
+import { CONFUSABLES } from "@/data/confusables";
 
 export type ResolvedMistake =
   | { key: string; type: "word"; count: number; last: string; word: Word }
@@ -41,6 +42,15 @@ export async function resolveMistakes(s: AppState): Promise<ResolvedMistake[]> {
     } else if (kind === "grammar") {
       const g = ALL_GRAMMAR.find((x) => x.id === a); const x = g?.exercises[+b];
       if (g && x) out.push({ ...base, type: "question", prompt: x.prompt.replace(/___/g, "＿＿"), answer: `${x.options[x.answer]} — ${x.why}`, source: `Grammar · ${g.pattern}`, href: "/grammar" });
+    } else if (kind === "gp") {
+      const g = ALL_GRAMMAR.find((x) => x.id === a);
+      if (g) out.push({ ...base, type: "question", prompt: `${g.pattern} · ${g.title}`, answer: g.explain, source: "Grammar pattern", href: "/grammar" });
+    } else if (kind === "conf") {
+      const pair = await resolveIds(key.slice(5).split("|"), s);
+      if (pair.length === 2) out.push({ ...base, type: "question", prompt: `${pair[0].zh} or ${pair[1].zh}?`, answer: pair.map((w) => `${w.zh} ${w.py}: ${w.en.split(";")[0]}`).join(" · "), source: "Mixed-up words", href: "/confusables" });
+    } else if (kind === "cs") {
+      const set = CONFUSABLES.find((x) => x.id === a); const d = set?.drills[+b];
+      if (set && d) out.push({ ...base, type: "question", prompt: d.prompt, answer: `${d.answer} — ${d.why}`, source: `Look-alikes · ${set.title}`, href: "/confusables" });
     } else if (kind === "read") {
       const r = READINGS.find((x) => x.id === a); const q = r?.questions[+b];
       if (r && q) out.push({ ...base, type: "question", prompt: q.q, answer: q.options[q.answer], source: `Reading · ${r.titleZh}`, href: "/reader" });

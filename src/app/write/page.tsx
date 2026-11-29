@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, PenLine, Play, RotateCcw, Search } from "lucide-react";
 import { loadChars, loadLevel, useAsync, type CharInfo } from "@/lib/data";
-import { addMistake, clearMistake, logPractice, saveWriting, useAppState, useHydrated } from "@/lib/store";
+import { logPractice, recordResult, saveWriting, useAppState, useHydrated } from "@/lib/store";
 import { RADICALS } from "@/data/radicals";
 import { Writer, type WriterHandle, type WriterMode } from "@/components/Writer";
 import { SpeakButton } from "@/components/Speak";
@@ -63,7 +63,7 @@ function Practice({ custom, setCustom }: { custom: string[] | null; setCustom: (
     const pct = Math.max(0, Math.round(100 * (1 - mistakes / Math.max(1, strokes))));
     if (mode === "recall") {
       saveWriting(ch, pct);
-      if (pct < 60) addMistake(`char:${ch}`, "char"); else clearMistake(`char:${ch}`);
+      recordResult(`char:${ch}`, pct, { practice: false });
     }
     logPractice(1);
     setLast({ ch, pct });
