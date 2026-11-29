@@ -14,10 +14,12 @@ Works offline-first in the browser; optional Supabase sync across devices; insta
 | **Look-alikes** | Contrast sets for look-alike characters and near-synonyms with drills; word pairs you mix up in quizzes and games are collected and drilled |
 | **Vocabulary** | 10,958 HSK 3.1 words + 363 hand-written business & finance words; tone-insensitive search; word sheet with examples, characters, CC-CEDICT senses, notes |
 | **Listen** | 4,354 graded sentences with real recordings (normal/slow); meaning quiz; dictation in 汉字 or pinyin with per-character feedback |
-| **Speak** | Speech-recognition scoring (homophone-tolerant), read-aloud, shadowing, English→Chinese; record & compare your voice |
-| **Pronounce** | Tone contours, tone trainer (single & pairs), pinyin explorer, minimal pairs (zh/z, sh/s, n/l, an/ang…) |
+| **Speak** | Speech-recognition scoring (homophone-tolerant) plus an on-device tone check from your pitch (contour per syllable vs the expected tone), read-aloud, shadowing, English→Chinese; record & compare your voice |
+| **Pronounce** | Tone contours, hear-the-tones trainer, say-the-tones trainer with pitch feedback (single & pairs), pinyin explorer, minimal pairs (zh/z, sh/s, n/l, an/ang…) |
 | **Write** | Stroke order animation, tracing and writing from memory on a 米字格; 100 radicals |
 | **Read** | Graded texts with comprehension and a “you know N%” coverage badge (filter for the 90–98% sweet spot); paste-any-text reader with tap-a-word glosses; saved words keep the sentence they came from |
+| **Stories** | Texts and listening passages written by your connected AI from words you know plus a few from your next Path unit, with “you know N%”, tap-a-word help, read-aloud and comprehension questions |
+| **Typing** | Input-method practice: type toneless pinyin, pick the right characters among homophones; misses scheduled, mix-ups saved to Look-alikes |
 | **Dialogues** | 21 dialogues (daily life + work) with play-all, role-play where you speak your lines, quiz |
 | **Grammar** | 61 patterns HSK 1–6 with pitfalls, examples and drills |
 | **Games** | Match pairs, sentence builder, 60-second speed round |
@@ -30,6 +32,7 @@ Works offline-first in the browser; optional Supabase sync across devices; insta
 npm install
 npm run dev     # http://localhost:3000
 npm run build
+npm test        # all unit tests and content checks (CI runs lint, typecheck, tests, build)
 ```
 
 ## Deploy (free)

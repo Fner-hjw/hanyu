@@ -15,6 +15,12 @@ import { Badge } from "./ui";
 import { Marked } from "./Marked";
 import { SpeakButton } from "./Speak";
 import { Writer } from "./Writer";
+import { ImeTask } from "./ImeTask";
+import { SayTones } from "./SayTones";
+import { ToneFeedback } from "./ToneFeedback";
+import { pitchSupported, usePitchCapture } from "@/lib/toneCapture";
+import { scoreTones, speakerRef, updateSpeakerRef, type ToneResult } from "@/lib/tones";
+import { getImeIndex, type ImeIndex } from "@/lib/ime";
 
 /** self-grading choices; the score feeds `recordResult` (below 60 = missed) */
 const SELF: [label: string, pct: number, tone: string][] = [["Missed it", 30, "hover:border-accent"], ["Shaky", 70, "hover:border-gold"], ["Got it", 95, "hover:border-good"]];
@@ -62,6 +68,8 @@ export function ItemReview({ item, onDone }: { item: Item; onDone: (pct: number)
       {item.type === "char" && <CharItem item={item} onDone={onDone} />}
       {item.type === "fix" && <FixItem item={item} onDone={onDone} />}
       {item.type === "conf" && <ConfItem item={item} onDone={onDone} />}
+      {item.type === "ime" && <ImeItem item={item} onDone={onDone} />}
+      {item.type === "tone" && <SayTones zh={item.zh} py={item.py} onNext={(score) => onDone(score ?? 65)} />}
     </div>
   );
 }
@@ -92,6 +100,9 @@ function ListenItem({ item, onDone }: P<"listen">) {
 
 function SpeakItem({ item, onDone }: P<"speak">) {
   const rec = useRecognizer();
+  const pitch = usePitchCapture();
+  const { active: pitchActive, stop: stopPitch } = pitch;
+  const [tones, setTones] = useState<ToneResult | null>(null);
   const [result, setResult] = useState<Compared | null>(null);
   const [shown, setShown] = useState(false);
   const scored = useRef<string[] | null>(null);
@@ -100,25 +111,32 @@ function SpeakItem({ item, onDone }: P<"speak">) {
     if (rec.listening || !rec.alternatives.length || scored.current === rec.alternatives) return;
     const alts = rec.alternatives;
     const best = alts.map((a) => compareHanzi(item.zh, a)).sort((x, y) => y.score - x.score)[0];
-    const t = setTimeout(() => { scored.current = alts; setResult(best); setShown(true); }, 0);
+    const frames = stopPitch();
+    const tr = frames.length ? scoreTones(frames, item.zh, { ref: speakerRef() }) : null;
+    if (tr) updateSpeakerRef(tr.median);
+    const t = setTimeout(() => { scored.current = alts; setResult(best); setTones(tr); setShown(true); }, 0);
     return () => clearTimeout(t);
-  }, [rec.listening, rec.alternatives, item]);
+  }, [rec.listening, rec.alternatives, item, stopPitch]);
+  useEffect(() => { if (!rec.listening && pitchActive && !rec.alternatives.length) { const t = setTimeout(stopPitch, 300); return () => clearTimeout(t); } }, [rec.listening, rec.alternatives, pitchActive, stopPitch]);
+  // recognition forgives tones, so the tone check counts for 30% when there is one
+  const total = result ? (tones?.score != null ? Math.round(result.score * 0.7 + tones.score * 0.3) : result.score) : 0;
   return (
     <div className="text-center">
       <div className="text-xl font-semibold">{item.en}</div>
       <p className="mt-1 text-sm text-muted">Say it in Chinese{canMic ? "; tap the mic" : " out loud"}, then compare with the model.</p>
       {shown && (result ? <div className="mt-4"><Marked result={result} /></div> : <div className="han pop mt-4 text-2xl">{item.zh}</div>)}
+      {tones && <div className="mt-3"><ToneFeedback result={tones} compact /></div>}
       <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
         <button className="btn" onClick={() => { setShown(true); void play(item.zh, item.audio); }}><Volume2 size={16} /> Model</button>
         {canMic && (rec.listening
           ? <button className="btn btn-primary h-14 w-14 animate-pulse rounded-full p-0" onClick={rec.stop} aria-label="Stop listening"><Square size={20} /></button>
-          : <button className="btn btn-primary h-14 w-14 rounded-full p-0" onClick={() => { stopAll(); setResult(null); rec.reset(); rec.start({ target: item.zh }); }} aria-label="Speak"><Mic size={22} /></button>)}
+          : <button className="btn btn-primary h-14 w-14 rounded-full p-0" onClick={() => { stopAll(); setResult(null); setTones(null); rec.reset(); rec.start({ target: item.zh }); if (pitchSupported()) void pitch.start(); }} aria-label="Speak"><Mic size={22} /></button>)}
       </div>
       {rec.error && <p className="mt-2 text-sm text-accent">{rec.error}</p>}
       {result ? (
         <div className="mt-4 flex justify-center gap-2">
-          <button className="btn" onClick={() => { setResult(null); rec.reset(); }}><RotateCcw size={15} /> Try again</button>
-          <button className="btn btn-primary" onClick={() => onDone(result.score)}>Score {result.score}% <ArrowRight size={15} /></button>
+          <button className="btn" onClick={() => { setResult(null); setTones(null); rec.reset(); }}><RotateCcw size={15} /> Try again</button>
+          <button className="btn btn-primary" onClick={() => onDone(total)}>Score {total}% <ArrowRight size={15} /></button>
         </div>
       ) : shown && <SelfGrade onGrade={onDone} />}
       {!shown && <button className="btn mt-4 w-full py-3" onClick={() => setShown(true)}>Show the Chinese</button>}
@@ -258,4 +276,10 @@ function ConfItem({ item, onDone }: P<"conf">) {
       <p className="mb-2 text-sm text-muted">You have mixed these two up before.</p>
     </Choice>
   );
+}
+
+function ImeItem({ item, onDone }: P<"ime">) {
+  const [idx, setIdx] = useState<ImeIndex | null>(null);
+  useEffect(() => { let live = true; getImeIndex().then((x) => live && setIdx(x), () => live && onDone(0)); return () => { live = false; }; }, [onDone]);
+  return idx ? <ImeTask word={item.word} idx={idx} onDone={(pct) => onDone(pct)} /> : <p className="text-muted">Loading…</p>;
 }

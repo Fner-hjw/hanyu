@@ -15,6 +15,7 @@ a guided path and progress tracking.
 | 6 | Mistakes notebook, personal word bank, games, installable app (PWA) | done |
 | 7 (in progress) | Account rework + email/password/OAuth sign-in (done); offline mode (done); AI connection with your own key + conversation partner (/talk) + sentence composition (/compose) (done); more finance readings/dialogues + HSK 4–5 example sentences (done); HSKK speaking test (done); independent content audit (done); examples for every HSK 1–6 word (done) | done |
 | 8 | Study effectiveness: one FSRS store for every module (typed cards, per-skill word memories, practice cards), daily session, leech help, look-alikes, corrections as cards, reader mining, text coverage, retention setting, reminders; legacy mistakes migrated to cards; FSRS parameter fitting; 27 contrast sets | done (look-alikes awaiting native-speaker review: docs/native-review-look-alikes.md) |
+| 9 | CI (lint, typecheck, tests, build) and `npm test`; tone grading from pitch (Speak, Pronounce, practice cards); AI-written stories and listening passages at the learner's level; typing (input-method) practice; fixed 65 untranslated example sentences, 349 recorded examples added to HSK 7–9 words, AI examples on demand | done |
 
 Each phase ends with a green build, lint, browser smoke test and a commit.
 

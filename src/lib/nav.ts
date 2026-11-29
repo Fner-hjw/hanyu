@@ -1,6 +1,6 @@
 import {
   CalendarCheck, Route, Layers, BookText, Headphones, Mic, AudioLines, PenLine, BookOpen,
-  MessagesSquare, MessageCircle, SquarePen, Puzzle, Split, Sun, ClipboardCheck, Briefcase, NotebookPen, ChartNoAxesColumn, Languages, Gamepad2,
+  MessagesSquare, MessageCircle, SquarePen, Puzzle, Split, Sun, Keyboard, Sparkles, ClipboardCheck, Briefcase, NotebookPen, ChartNoAxesColumn, Languages, Gamepad2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -21,9 +21,11 @@ export const NAV: NavItem[] = [
   { href: "/pronounce", label: "Pronounce", desc: "Pinyin chart and tone drills", icon: AudioLines, group: "Practice", ready: true },
   { href: "/write", label: "Write", desc: "Stroke order and handwriting", icon: PenLine, group: "Practice", ready: true },
   { href: "/reader", label: "Read", desc: "Graded texts and tap-a-word reader", icon: BookOpen, group: "Practice", ready: true },
+  { href: "/stories", label: "Stories", desc: "Texts and listening passages written at your level", icon: Sparkles, group: "Practice", ready: true },
   { href: "/dialogues", label: "Dialogues", desc: "Everyday and workplace conversations", icon: MessagesSquare, group: "Practice", ready: true },
   { href: "/compose", label: "Compose", desc: "Write your own sentences and get them checked", icon: SquarePen, group: "Practice", ready: true },
   { href: "/grammar", label: "Grammar", desc: "Patterns with examples and drills", icon: Puzzle, group: "Practice", ready: true },
+  { href: "/typing", label: "Typing", desc: "Type pinyin and pick the right characters", icon: Keyboard, group: "Practice", ready: true },
   { href: "/confusables", label: "Look-alikes", desc: "Characters and words that are easy to mix up", icon: Split, group: "Practice", ready: true },
   { href: "/games", label: "Games", desc: "Matching, sentence building, speed rounds", icon: Gamepad2, group: "Practice", ready: true },
   { href: "/test", label: "Tests", desc: "Level check and mock exams", icon: ClipboardCheck, group: "Tools", ready: true },

@@ -7,6 +7,9 @@ import { playUrl, speak, stopAll } from "@/lib/audio";
 import { rng } from "@/lib/quiz";
 import { compareHanzi, type Compared } from "@/lib/compare";
 import { recognitionSupported, useRecognizer, useRecorder } from "@/lib/speech";
+import { pitchSupported, usePitchCapture } from "@/lib/toneCapture";
+import { scoreTones, speakerRef, updateSpeakerRef, type ToneResult } from "@/lib/tones";
+import { ToneFeedback } from "@/components/ToneFeedback";
 import { logPractice, recordResult, useHydrated } from "@/lib/store";
 import { DIALOGUES } from "@/data/dialogues";
 import { DIALOGUES_MORE } from "@/data/dialogues-more";
@@ -123,6 +126,11 @@ function Round({ items, mode, onExit, onAgain }: { items: Item[]; mode: Mode; on
 function Prompt({ item, mode, onScore, onNext }: { item: Item; mode: Mode; onScore: (s: number) => void; onNext: () => void }) {
   const rec = useRecognizer();
   const voice = useRecorder();
+  // pitch is captured alongside recognition, to check tones (not in translate mode: wording can differ)
+  const pitch = usePitchCapture();
+  const { active: pitchActive, stop: stopPitch } = pitch;
+  const checkTones = mode !== "translate" && pitchSupported();
+  const [tones, setTones] = useState<ToneResult | null>(null);
   const [result, setResult] = useState<{ cmp: Compared; said: string } | null>(null);
   const [attempts, setAttempts] = useState(0);
   const [reveal, setReveal] = useState(mode === "read");
@@ -144,19 +152,30 @@ function Prompt({ item, mode, onScore, onNext }: { item: Item; mode: Mode; onSco
     if (rec.listening || !rec.alternatives.length || scoredFor.current === rec.alternatives) return;
     const alts = rec.alternatives;
     const scored = rec.alternatives.map((a) => ({ said: a, cmp: compareHanzi(item.zh, a) })).sort((a, b) => b.cmp.score - a.cmp.score)[0];
+    const frames = stopPitch();
+    const tr = frames.length ? scoreTones(frames, item.zh, { ref: speakerRef() }) : null;
+    if (tr) updateSpeakerRef(tr.median);
+    // recognition forgives tones (it matches homophones), so the tone check counts for 30%
+    const score = tr?.score != null ? Math.round(scored.cmp.score * 0.7 + tr.score * 0.3) : scored.cmp.score;
     const t = setTimeout(() => {
       scoredFor.current = alts;
       setResult(scored);
+      setTones(tr);
       setReveal(true);
       setAttempts((n) => n + 1);
-      onScoreRef.current(scored.cmp.score);
+      onScoreRef.current(score);
       logPractice(1);
-      recordResult(`speak:${item.key}`, scored.cmp.score, { practice: false });
+      recordResult(`speak:${item.key}`, score, { practice: false });
     }, 0);
     return () => clearTimeout(t);
-  }, [rec.listening, rec.alternatives, item]);
+  }, [rec.listening, rec.alternatives, item, stopPitch]);
+  // recognition ended without a result: release the microphone
+  useEffect(() => { if (!rec.listening && pitchActive && !rec.alternatives.length) { const t = setTimeout(stopPitch, 300); return () => clearTimeout(t); } }, [rec.listening, rec.alternatives, pitchActive, stopPitch]);
 
-  const talk = () => { stopAll(); setResult(null); rec.reset(); rec.start({ target: item.zh }); };
+  const talk = () => {
+    stopAll(); setResult(null); setTones(null); rec.reset(); rec.start({ target: item.zh });
+    if (checkTones) void pitch.start();
+  };
 
   return (
     <div className="space-y-4">
@@ -191,6 +210,7 @@ function Prompt({ item, mode, onScore, onNext }: { item: Item; mode: Mode; onSco
         <div className="card pop space-y-2 p-5">
           <ScorePill score={result.cmp.score} />
           <div className="text-sm">I heard: <span className="han text-base">{result.said || "—"}</span></div>
+          {tones && <div className="border-t border-line pt-3"><ToneFeedback result={tones} compact /></div>}
           <div className="text-xs text-muted">Green = right · gold = right sound, different character (usually fine) · red = missed. {mode === "translate" && "In this mode the score is similarity to one reference answer — other correct phrasings are possible."}</div>
           {mode !== "read" && <div className="rounded-xl bg-card2 p-3 text-left"><Annotated text={item.zh} size="text-lg" /><div className="text-sm text-muted">{item.en}</div></div>}
         </div>

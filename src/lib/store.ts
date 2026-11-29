@@ -44,7 +44,7 @@ export type Confusion = { count: number; last: string };
  * keep separate memories:  `<wordId>` recognise · `p:<wordId>` produce · `e:<wordId>` listen.
  * Everything else that can be scheduled uses the same key as its mistake entry:
  *   listen:<sentence> · speak:s|p|d:… · build:<sentence> · grammar:<point>:<n> · gp:<point>
- *   read:<reading>:<n> · dlg:<dialogue>:<n> · char:<字> · fix:<id> · conf:<idA>|<idB> · cs:<set>:<n>
+ *   read:<reading>:<n> · dlg:<dialogue>:<n> · char:<字> · fix:<id> · conf:<idA>|<idB> · cs:<set>:<n> · ime:<wordId> · tone:<text>
  */
 export type Skill = "rec" | "prod" | "ear";
 export const SKILLS: Skill[] = ["rec", "prod", "ear"];
@@ -85,7 +85,7 @@ export function areaOf(id: string): SkillArea {
   const p = parseCardId(id);
   if (p.type === "word") return p.skill === "rec" ? "vocab" : p.skill === "prod" ? "recall" : "listening";
   const kind = id.split(":")[0];
-  return ({ listen: "listening", speak: "speaking", build: "grammar", grammar: "grammar", gp: "grammar", read: "reading", dlg: "reading", char: "writing", fix: "recall", conf: "vocab", cs: "vocab" } as Record<string, SkillArea>)[kind] ?? "vocab";
+  return ({ listen: "listening", speak: "speaking", build: "grammar", grammar: "grammar", gp: "grammar", read: "reading", dlg: "reading", char: "writing", fix: "recall", conf: "vocab", cs: "vocab", ime: "writing", tone: "speaking" } as Record<string, SkillArea>)[kind] ?? "vocab";
 }
 
 export type AppState = {
@@ -171,7 +171,7 @@ function normalize(parsed: unknown): AppState {
   });
 }
 
-const SCHEDULABLE = new Set(["listen", "build", "speak", "grammar", "gp", "read", "dlg", "char", "cs", "conf"]);
+const SCHEDULABLE = new Set(["listen", "build", "speak", "grammar", "gp", "read", "dlg", "char", "cs", "conf", "ime", "tone"]);
 /**
  * Open mistakes logged before every module fed the scheduler have no card, so they would never
  * come back on their own. Give each one a card that is due right away. Idempotent.
@@ -315,7 +315,7 @@ export function reviewCard(id: string, rating: Grade) {
 
 const kindOf = (key: string): Mistake["kind"] => {
   const k = key.split(":")[0];
-  return isWordId(key) || k === "conf" || k === "cs" ? "word" : k === "char" ? "char" : k === "grammar" || k === "gp" ? "grammar" : k === "listen" ? "listen" : "sentence";
+  return isWordId(key) || k === "conf" || k === "cs" || k === "ime" ? "word" : k === "char" ? "char" : k === "grammar" || k === "gp" ? "grammar" : k === "listen" ? "listen" : "sentence";
 };
 function bump(m: AppState["mistakes"], key: string, kind: Mistake["kind"]) {
   return { ...m, [key]: { kind, count: (m[key]?.count ?? 0) + 1, last: new Date().toISOString() } };
@@ -346,6 +346,16 @@ export function recordResult(key: string, pct: number, opts: { practice?: boolea
   if (!ok) mistakes = bump(mistakes, key, opts.kind ?? kindOf(key));
   else if (mistakes[key]) { mistakes = { ...mistakes }; delete mistakes[key]; }
   commit({ ...next, log: { ...next.log, [day]: logged }, mistakes });
+}
+
+/** credit answers that have no card (e.g. questions on a generated story) to a skill area and the daily goal */
+export function logAnswers(area: SkillArea, right: number, total: number) {
+  load();
+  if (total <= 0) return;
+  const day = todayKey();
+  const prev: DayLog = state.log[day] ?? { reviews: 0, newCards: 0, correct: 0 };
+  const [r, t] = prev.sk?.[area] ?? [0, 0];
+  commit({ ...state, log: { ...state.log, [day]: { ...prev, practice: (prev.practice ?? 0) + total, sk: { ...prev.sk, [area]: [r + right, t + total] } } } });
 }
 
 /** remember that the learner picked word `b` when the answer was `a` (and grade `a` as missed) */

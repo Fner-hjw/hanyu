@@ -9,6 +9,7 @@ import { READINGS } from "@/data/readings";
 import { PHRASES } from "@/data/toolkit";
 import type { GrammarPoint } from "@/data/types";
 import { CONFUSABLES } from "@/data/confusables";
+import { toPinyin } from "./text";
 
 /** Something reviewable behind a practice-card key (see the card id scheme in store.ts). */
 export type Item =
@@ -19,11 +20,13 @@ export type Item =
   | { key: string; type: "char"; ch: string; info?: CharInfo; words: Word[] }
   | { key: string; type: "fix"; fix: Fix }
   | { key: string; type: "conf"; a: Word; b: Word }
-  | { key: string; type: "pattern"; g: GrammarPoint };
+  | { key: string; type: "pattern"; g: GrammarPoint }
+  | { key: string; type: "ime"; word: Word }
+  | { key: string; type: "tone"; zh: string; py: string };
 
 export const ITEM_LABEL: Record<Item["type"], string> = {
   listen: "Listening", speak: "Speaking", build: "Sentence building", choice: "Question", char: "Writing",
-  fix: "Your correction", conf: "Look-alikes", pattern: "Grammar pattern",
+  fix: "Your correction", conf: "Look-alikes", pattern: "Grammar pattern", ime: "Typing", tone: "Tones",
 };
 
 const sentenceLevel = (id: string) => Number(/^hsk(\d)/.exec(id)?.[1] ?? 0);
@@ -35,7 +38,7 @@ async function sentenceById(id: string): Promise<Sentence | undefined> {
 /** Resolve practice-card keys into items, in the order given. Keys that no longer resolve are skipped. */
 export async function resolveItems(keys: string[], s: AppState): Promise<Item[]> {
   // words needed by char / conf items, resolved in one go
-  const confIds = keys.filter((k) => k.startsWith("conf:")).flatMap((k) => k.slice(5).split("|"));
+  const confIds = [...keys.filter((k) => k.startsWith("conf:")).flatMap((k) => k.slice(5).split("|")), ...keys.filter((k) => k.startsWith("ime:")).map((k) => k.slice(4))];
   const words = new Map((await resolveIds([...new Set(confIds)], s)).map((w) => [w.id, w]));
   const needChars = keys.some((k) => k.startsWith("char:"));
   const chars = needChars ? await loadChars().catch(() => ({}) as Record<string, CharInfo>) : {};
@@ -69,6 +72,12 @@ export async function resolveItems(keys: string[], s: AppState): Promise<Item[]>
     } else if (kind === "cs") {
       const set = CONFUSABLES.find((x) => x.id === a); const d = set?.drills[+b];
       if (set && d) out.push({ key, type: "choice", prompt: d.prompt, options: set.items.map((i) => i.zh), answer: set.items.findIndex((i) => i.zh === d.answer), why: `${d.en} ${d.why}`, source: `Look-alikes · ${set.title}`, href: "/confusables" });
+    } else if (kind === "ime") {
+      const w = words.get(key.slice(4));
+      if (w) out.push({ key, type: "ime", word: w });
+    } else if (kind === "tone") {
+      const zh = key.slice(5);
+      if (zh) out.push({ key, type: "tone", zh, py: toPinyin(zh) });
     } else if (kind === "fix") {
       const f = s.fixes[key];
       if (f) out.push({ key, type: "fix", fix: f });

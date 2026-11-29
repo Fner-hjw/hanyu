@@ -48,6 +48,12 @@ export async function resolveMistakes(s: AppState): Promise<ResolvedMistake[]> {
     } else if (kind === "conf") {
       const pair = await resolveIds(key.slice(5).split("|"), s);
       if (pair.length === 2) out.push({ ...base, type: "question", prompt: `${pair[0].zh} or ${pair[1].zh}?`, answer: pair.map((w) => `${w.zh} ${w.py}: ${w.en.split(";")[0]}`).join(" · "), source: "Mixed-up words", href: "/confusables" });
+    } else if (kind === "tone") {
+      const zh = key.slice(5);
+      if (zh) out.push({ ...base, type: "sentence", zh, en: "Tones", source: "Say the tones", href: "/pronounce" });
+    } else if (kind === "ime") {
+      const [w] = await resolveIds([key.slice(4)], s);
+      if (w) out.push({ ...base, type: "question", prompt: `Type: ${w.en.split(";")[0]}`, answer: `${w.zh} (${w.py})`, source: "Typing", href: "/typing" });
     } else if (kind === "cs") {
       const set = CONFUSABLES.find((x) => x.id === a); const d = set?.drills[+b];
       if (set && d) out.push({ ...base, type: "question", prompt: d.prompt, answer: `${d.answer} — ${d.why}`, source: `Look-alikes · ${set.title}`, href: "/confusables" });
