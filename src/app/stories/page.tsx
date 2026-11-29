@@ -8,6 +8,7 @@ import { CoverageBadge } from "@/components/CoverageBadge";
 import { SpeakButton } from "@/components/Speak";
 import { Badge, PageHeader } from "@/components/ui";
 import { AiError, useAiConfig } from "@/lib/ai";
+import { FIELDS } from "@/data/fields";
 import { speak, stopAll } from "@/lib/audio";
 import { useLearnedWords } from "@/lib/coverage";
 import { levelLabel } from "@/lib/data";
@@ -43,7 +44,9 @@ function Stories() {
 function Setup({ onStory }: { onStory: (s: Story) => void }) {
   const cfg = useAiConfig()!;
   const [mode, setMode] = useState<StoryMode>("read");
-  const [topic, setTopic] = useState(TOPICS[0]);
+  const fieldTopics = useAppState().settings.fields.filter((f) => f !== "office").map((f) => FIELDS.find((x) => x.id === f)?.title).filter((t): t is string => !!t);
+  const topics = [...fieldTopics, ...TOPICS];
+  const [topic, setTopic] = useState(topics[0]);
   const [custom, setCustom] = useState("");
   const [length, setLength] = useState<StoryLength>("medium");
   const [busy, setBusy] = useState(false);
@@ -82,7 +85,7 @@ function Setup({ onStory }: { onStory: (s: Story) => void }) {
       </div>
       <div>
         <div className="eyebrow mb-2">Topic</div>
-        <div className="flex flex-wrap gap-2">{TOPICS.map((t) => <button key={t} className="chip" data-active={!custom && topic === t} onClick={() => { setTopic(t); setCustom(""); }}>{t}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{topics.map((t) => <button key={t} className="chip" data-active={!custom && topic === t} onClick={() => { setTopic(t); setCustom(""); }}>{t}</button>)}</div>
         <input className="input mt-2" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="…or your own, e.g. a quarterly budget meeting" maxLength={120} />
       </div>
       <div>

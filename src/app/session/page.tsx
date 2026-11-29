@@ -39,7 +39,7 @@ function Daily() {
 
   const steps: { id: StepId; title: string; desc: string; count: number; icon: typeof Layers }[] = [
     { id: "reviews", title: "Reviews", desc: plan.reviewsLeft ? `the most overdue word cards (${plan.reviewsLeft} more wait in Review)` : "word cards due today, every skill", count: plan.reviews.queue.length, icon: Repeat },
-    { id: "new", title: "New words", desc: plan.unit ? `from ${levelLabel(plan.unit.level)} · Unit ${plan.unit.unit} of the Path` : "from the Path", count: plan.newWords?.queue.length ?? 0, icon: Sparkles },
+    { id: "new", title: "New words", desc: (plan.unit ? `from ${levelLabel(plan.unit.level)} · Unit ${plan.unit.unit} of the Path` : "from the Path") + (plan.fieldNew ? `, plus ${plan.fieldNew} for your work` : ""), count: plan.newWords?.queue.length ?? 0, icon: Sparkles },
     { id: "practice", title: "Practice cards", desc: "sentences, grammar, characters and corrections due again", count: plan.practice.length, icon: Layers },
     { id: "focus", title: "Skills", desc: plan.focus.weakest ? `listening, speaking, grammar${plan.focus.counts.writing ? ", writing" : ""}, with extra ${FOCUS_LABEL[plan.focus.weakest].toLowerCase()} (your weakest)` : "a mix of skills", count: plan.focus.keys.length, icon: Dumbbell },
   ];

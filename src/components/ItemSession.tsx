@@ -43,7 +43,7 @@ export function ItemSession({ keys, title, onExit, onFinish, exitLabel = "Back" 
         <span className="font-semibold">{title}</span>
         <span className="ml-auto text-muted">{items.length - i} left</span>
       </div>
-      <Progress value={(i / items.length) * 100} className="mb-4" />
+      <Progress label="Session progress" value={(i / items.length) * 100} className="mb-4" />
       <ItemReview key={item.key + i} item={item} onDone={done} />
     </div>
   );

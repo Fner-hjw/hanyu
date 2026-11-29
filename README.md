@@ -6,13 +6,13 @@ Works offline-first in the browser; optional Supabase sync across devices; insta
 ## What's inside
 | Area | Features |
 |---|---|
-| **Today** | Daily goal ring, streak, due cards, level progress, shortcuts to mistakes and the path; optional daily reminder and due-count app badge |
+| **Today** | First-run setup (level, work fields, pace); daily goal ring, streak, due cards, level progress, shortcuts to mistakes and the path; optional daily reminder and due-count app badge |
 | **Daily session** | One guided ~15–20 min flow: due reviews (every skill), new words from the next Path unit, due practice cards, and a skills block weighted toward your weakest skill (and exam sections when an exam is close) |
 | **Path** | HSK 1–9 split into 20-word units: words, real sentences in context (recorded audio), quick quiz, unit flashcards |
 | **Review** | FSRS flashcards over any deck (HSK levels, units, business topics, all due, mistakes, my words); separate memory per skill (recognise, produce, listen); production cards unlock once recognition is stable; leech help (components, look-alikes, more examples, memory hook) for cards forgotten 4+ times; adjustable desired retention; scheduler parameters can be fitted to your own review history (Progress) |
 | **Practice review** | Everything missed in Listen, Speak, Write, Grammar, Read, Dialogues, Games, Tests, plus Talk/Compose corrections and studied grammar patterns, scheduled with FSRS and reviewed in place |
 | **Look-alikes** | Contrast sets for look-alike characters and near-synonyms with drills; word pairs you mix up in quizzes and games are collected and drilled |
-| **Vocabulary** | 10,958 HSK 3.1 words + 363 hand-written business & finance words; tone-insensitive search; word sheet with examples, characters, CC-CEDICT senses, notes |
+| **Vocabulary** | 10,958 HSK 3.1 words + 559 hand-written work words in six fields (Office essentials for everyone; Finance, IT & software, Sales & marketing, Supply chain & manufacturing, Legal & compliance); tone-insensitive search; word sheet with examples, characters, CC-CEDICT senses, notes |
 | **Listen** | 4,354 graded sentences with real recordings (normal/slow); meaning quiz; dictation in 汉字 or pinyin with per-character feedback |
 | **Speak** | Speech-recognition scoring (homophone-tolerant) plus an on-device tone check from your pitch (contour per syllable vs the expected tone), read-aloud, shadowing, English→Chinese; record & compare your voice |
 | **Pronounce** | Tone contours, hear-the-tones trainer, say-the-tones trainer with pitch feedback (single & pairs), pinyin explorer, minimal pairs (zh/z, sh/s, n/l, an/ang…) |
@@ -25,6 +25,7 @@ Works offline-first in the browser; optional Supabase sync across devices; insta
 | **Games** | Match pairs, sentence builder, 60-second speed round |
 | **Tests** | Adaptive placement and generated HSK-style mock exams (listening, vocabulary, grammar, cloze, reading) |
 | **Work toolkit** | 12 email templates, 127 phrases in 10 situations, numbers & money trainer (万/亿), 40 measure words, etiquette |
+| **Account** | Sync, backup, storage use, and a local Problems log with a copy-ready report |
 | **Mistakes / Progress** | Everything you got wrong in one place; heatmap, retention, skills, study plan for an exam date |
 
 ## Run

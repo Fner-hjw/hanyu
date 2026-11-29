@@ -2,7 +2,8 @@
 
 import { chat, parseJson, type AiConfig } from "./ai";
 import { learnedWords } from "./coverage";
-import { loadLevel, type Word } from "./data";
+import { fieldWords, loadLevel, type Word } from "./data";
+import { FIELDS } from "@/data/fields";
 import { unitCount, unitWords } from "./units";
 import type { AppState } from "./store";
 
@@ -33,7 +34,7 @@ export function saveToHistory(st: Story) {
 
 /** the learner's level for generated texts: the Path level they're working on */
 export async function storyLevel(s: AppState): Promise<{ level: number; fresh: Word[] }> {
-  for (let level = 1; level <= 6; level++) {
+  for (let level = Math.min(6, Math.max(1, s.settings.pathLevel || 1)); level <= 6; level++) {
     const words = await loadLevel(level).catch(() => [] as Word[]);
     for (let u = 1; u <= unitCount(level); u++) {
       const fresh = unitWords(words, u).filter((w) => !s.cards[w.id] && !s.known[w.id]);
@@ -53,7 +54,10 @@ export async function generateStory(cfg: AiConfig, s: AppState, o: { mode: Story
   const { level, fresh } = await storyLevel(s);
   const known = [...(await learnedWords(s))].filter((w) => w.length <= 4);
   const sample = shuffle(known).slice(0, 160);
-  const targets = shuffle(fresh.filter((w) => w.zh.length <= 4)).slice(0, o.length === "short" ? 3 : 5);
+  // a work-field topic introduces that field's vocabulary instead of the next Path unit's
+  const field = FIELDS.find((f) => f.title === o.topic);
+  const pool = field ? fieldWords(field.id).filter((w) => !s.cards[w.id] && !s.known[w.id] && !known.includes(w.zh)) : fresh;
+  const targets = shuffle(pool.filter((w) => w.zh.length <= 4)).slice(0, o.length === "short" ? 3 : 5);
   const [min, max] = LENGTH_CHARS[o.length];
   const kind = o.mode === "listen"
     ? "a spoken passage meant to be listened to (a short talk, voicemail, announcement, or a story told aloud): clear, natural spoken style"

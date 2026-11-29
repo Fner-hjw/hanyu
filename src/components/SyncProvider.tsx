@@ -4,7 +4,8 @@ import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { getSupabase, syncConfigured, type OAuthProvider } from "@/lib/supabase";
 import { fingerprint, mergeStates } from "@/lib/merge";
-import { DEFAULT_STATE, getState, replaceState, useAppState, type AppState } from "@/lib/store";
+import { reportProblem } from "@/lib/problems";
+import { DEFAULT_STATE, getState, replaceState, useAppState, whenReady, type AppState } from "@/lib/store";
 
 type Status = "off" | "signed-out" | "idle" | "syncing" | "synced" | "offline" | "error";
 type Ctx = {
@@ -90,6 +91,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     busy.current = true;
     setStatus("syncing");
     try {
+      // never merge against a half-loaded local state
+      await whenReady();
       do {
         again.current = false;
         const { data, error: e } = await sb.from("progress").select("data").eq("user_id", uid).maybeSingle();
@@ -108,6 +111,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       setStatus("synced");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      reportProblem("cloud sync", err);
       setStatus("error");
     } finally {
       busy.current = false;

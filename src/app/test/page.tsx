@@ -6,7 +6,7 @@ import { SpeakingTest } from "./SpeakingTest";
 import { buildBlock, buildExam, estimateFrom, nextStep, type ExamQ, type Section } from "@/lib/exam";
 import { playUrl, speak, stopAll } from "@/lib/audio";
 import { sentenceAudio } from "@/lib/data";
-import { logPractice, recordResult, saveTest, useAppState, useHydrated, type TestResult } from "@/lib/store";
+import { logPractice, recordResult, saveTest, updateSettings, useAppState, useHydrated, type TestResult } from "@/lib/store";
 import { Badge, PageHeader, Progress } from "@/components/ui";
 
 const SECTION_LABEL: Record<Section, string> = { listening: "Listening", vocabulary: "Vocabulary", grammar: "Grammar", reading: "Reading" };
@@ -105,6 +105,7 @@ function Tests() {
           <h2 className="mt-2 text-lg font-semibold">Adaptive placement</h2>
           <p className="mt-1 flex-1 text-sm text-muted">Starts at HSK 3 and moves up or down in blocks of six questions — listening, vocabulary, grammar and reading — until it finds your level. About 5–10 minutes.</p>
           {last && <p className="mt-3 text-sm">Last result: <b className="text-accent">{last.estimated ? `≈ HSK ${last.estimated}` : "below HSK 1"}</b> · {new Date(last.date).toLocaleDateString()}</p>}
+          {last && last.kind !== "speaking" && <StartLevel estimated={last.estimated} />}
           <button className="btn btn-primary mt-4 self-start" onClick={() => void startPlacement()}><Play size={16} /> Start placement</button>
         </div>
         <div className="card flex flex-col p-5">
@@ -234,5 +235,21 @@ function ExamResult({ level, qs, picks, onBack }: { level: number; qs: ExamQ[]; 
       </details>
       <div className="flex justify-center"><button className="btn btn-primary" onClick={onBack}>Back to tests</button></div>
     </div>
+  );
+}
+
+/** turn a placement result into where new words start */
+function StartLevel({ estimated }: { estimated: number }) {
+  const s = useAppState();
+  // start new words one level above what you already know, within HSK 1–6
+  const suggest = Math.min(6, Math.max(1, estimated + 1));
+  if (s.settings.pathLevel === suggest) return <p className="mt-1 text-xs text-muted">Your daily new words start at HSK {suggest}.</p>;
+  return (
+    <p className="mt-2 text-sm">
+      <button className="btn btn-sm btn-primary" onClick={() => updateSettings({ pathLevel: suggest, deck: `hsk-${suggest}`, targetLevel: Math.max(s.settings.targetLevel, suggest) })}>
+        Start my new words at HSK {suggest}
+      </button>
+      <span className="ml-2 text-xs text-muted">Currently HSK {s.settings.pathLevel || 1}</span>
+    </p>
   );
 }

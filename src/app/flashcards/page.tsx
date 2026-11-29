@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Ear, Keyboard, Layers, Quote, Repeat } from "lucide-react";
-import { BIZ_WORDS, DECKS, LEVEL_SIZES, levelLabel, OFFLINE_MISSING } from "@/lib/data";
+import { BIZ_WORDS, DECKS, fieldWords, LEVEL_SIZES, levelLabel, OFFLINE_MISSING } from "@/lib/data";
+import { FieldPicker } from "@/components/FieldPicker";
 import { deckCounts, planSession } from "@/lib/resolve";
 import { dueCount, PROD_UNLOCK_DAYS, skillOfMode, todayKey, updateSettings, useAppState, useHydrated, type AppState } from "@/lib/store";
 import { CardSession } from "@/components/CardSession";
@@ -42,6 +43,8 @@ function Picker({ onPick }: { onPick: (d: string) => void }) {
   const room = Math.max(0, s.settings.newPerDay - (s.log[todayKey()]?.newCards ?? 0));
   const hsk = DECKS.filter((d) => d.kind === "hsk");
   const biz = DECKS.filter((d) => d.kind === "biz");
+  const fields = DECKS.filter((d) => d.kind === "field");
+  const mine = new Set(["office", ...(s.settings.fields ?? [])]);
 
   return (
     <div>
@@ -74,7 +77,7 @@ function Picker({ onPick }: { onPick: (d: string) => void }) {
         <button className="card p-4 text-left hover:-translate-y-0.5 disabled:opacity-50" disabled={!allDue} onClick={() => onPick("due")}>
           <div className="eyebrow">All decks</div><div className="mt-1 text-2xl font-bold">{allDue}</div><div className="text-sm text-muted">word cards due, every skill</div>
         </button>
-        <Link href="/practice/review" className={`card p-4 text-left hover:-translate-y-0.5 ${itemsDue ? "" : "opacity-50"}`}>
+        <Link href="/practice/review" className="card p-4 text-left hover:-translate-y-0.5">
           <div className="eyebrow">Practice cards</div><div className="mt-1 text-2xl font-bold">{itemsDue}</div><div className="text-sm text-muted">sentences, grammar, characters due</div>
         </Link>
         <button className="card p-4 text-left hover:-translate-y-0.5 disabled:opacity-50" disabled={!mistakes} onClick={() => onPick("mistakes")}>
@@ -99,20 +102,42 @@ function Picker({ onPick }: { onPick: (d: string) => void }) {
         })}
       </div>
 
-      <h2 className="mb-3 font-semibold">Business &amp; finance</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {biz.map((d) => {
-          const ids = (d.topic ? BIZ_WORDS.filter((w) => w.topic === d.topic) : BIZ_WORDS).map((w) => w.id);
+      <h2 className="mb-1 font-semibold">Work vocabulary</h2>
+      <p className="mb-3 text-sm text-muted">Your fields first. Office essentials are for everyone; add the fields you work in.</p>
+      <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {[...fields.filter((d) => mine.has(d.field!)), ...fields.filter((d) => !mine.has(d.field!))].map((d) => {
+          const ids = fieldWords(d.field!).map((w) => w.id);
           const c = deckCounts(s, d.id, ids.length, ids, skill);
+          const isMine = mine.has(d.field!);
           return (
-            <button key={d.id} onClick={() => onPick(d.id)} className="card p-4 text-left hover:-translate-y-0.5">
+            <button key={d.id} onClick={() => onPick(d.id)} className={`card p-4 text-left hover:-translate-y-0.5 ${isMine ? "ring-1 ring-accent/30" : ""}`}>
               <div className="font-semibold">{d.title}</div>
-              <div className="text-xs text-muted">{d.subtitle}</div>
+              <div className="text-xs text-muted">{d.subtitle}{isMine ? " · your field" : ""}</div>
               <div className="mt-3 flex gap-1.5">{c.due > 0 && <Badge tone="accent">{c.due} due</Badge>}<Badge>{c.unseen} new</Badge></div>
             </button>
           );
         })}
       </div>
+      <details className="mb-2 text-sm">
+        <summary className="cursor-pointer font-semibold text-accent">Choose your fields</summary>
+        <div className="mt-3"><FieldPicker compact /></div>
+      </details>
+      <details className="text-sm">
+        <summary className="cursor-pointer font-semibold text-accent">Decks by topic</summary>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {biz.map((d) => {
+            const ids = (d.topic ? BIZ_WORDS.filter((w) => w.topic === d.topic) : BIZ_WORDS).map((w) => w.id);
+            const c = deckCounts(s, d.id, ids.length, ids, skill);
+            return (
+              <button key={d.id} onClick={() => onPick(d.id)} className="card p-4 text-left hover:-translate-y-0.5">
+                <div className="font-semibold">{d.title}</div>
+                <div className="text-xs text-muted">{d.subtitle}</div>
+                <div className="mt-3 flex gap-1.5">{c.due > 0 && <Badge tone="accent">{c.due} due</Badge>}<Badge>{c.unseen} new</Badge></div>
+              </button>
+            );
+          })}
+        </div>
+      </details>
     </div>
   );
 }

@@ -130,7 +130,7 @@ export function CardSession({ title, plan, onExit, onFinish, exitLabel = "Decks"
         <span className="font-semibold">{title}</span>
         <span className="ml-auto text-muted">{remaining} left</span>
       </div>
-      <Progress value={((total - Math.min(total, remaining)) / Math.max(1, total)) * 100} className="mb-4" />
+      <Progress label="Session progress" value={((total - Math.min(total, remaining)) / Math.max(1, total)) * 100} className="mb-4" />
 
       <div className="card relative min-h-[18rem] p-6 sm:p-8" onClick={() => effMode !== "type" && !flipped && reveal()}>
         <span className="absolute left-4 top-4 flex gap-1.5">
@@ -169,7 +169,7 @@ export function CardSession({ title, plan, onExit, onFinish, exitLabel = "Decks"
           <div className="pop mt-4 border-t border-line pt-5 text-center">
             {effMode !== "zh-en" && effMode !== "type" && <div className="hanzi text-6xl leading-tight">{w.zh}</div>}
             {verdict && (
-              <div className={`mb-2 text-sm font-semibold ${verdict === "exact" ? "text-good" : verdict === "tones" ? "text-gold" : "text-accent"}`}>
+              <div className={`mb-2 text-sm font-semibold ${verdict === "exact" ? "text-good" : verdict === "tones" ? "text-gold-ink" : "text-accent"}`}>
                 {verdict === "exact" ? "✓ Correct" : verdict === "tones" ? "Letters right — check the tones" : `✗ You typed “${typed || "nothing"}”`}
               </div>
             )}

@@ -12,10 +12,10 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
   );
 }
 
-export function Progress({ value, tone = "accent", className = "" }: { value: number; tone?: "accent" | "good" | "gold" | "sky"; className?: string }) {
+export function Progress({ value, tone = "accent", className = "", label = "Progress" }: { value: number; tone?: "accent" | "good" | "gold" | "sky"; className?: string; label?: string }) {
   const c = { accent: "bg-accent", good: "bg-good", gold: "bg-gold", sky: "bg-sky" }[tone];
   return (
-    <div className={`h-2 overflow-hidden rounded-full bg-line ${className}`} role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}>
+    <div className={`h-2 overflow-hidden rounded-full bg-line ${className}`} role="progressbar" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}>
       <div className={`h-full rounded-full transition-all duration-500 ${c}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );
@@ -42,7 +42,7 @@ export function Badge({ children, tone = "muted" }: { children: ReactNode; tone?
     muted: "bg-card2 text-muted border-line",
     accent: "bg-accent-soft text-accent border-transparent",
     good: "bg-good-soft text-good border-transparent",
-    gold: "bg-gold-soft text-gold border-transparent",
+    gold: "bg-gold-soft text-gold-ink border-transparent",
     sky: "bg-sky-soft text-sky border-transparent",
   }[tone];
   return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[0.7rem] font-semibold ${c}`}>{children}</span>;

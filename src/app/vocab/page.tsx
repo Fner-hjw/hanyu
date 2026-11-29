@@ -93,17 +93,17 @@ function Browser() {
       {data.error && <p className="text-accent">{data.error === OFFLINE_MISSING ? data.error : `Couldn’t load words: ${data.error}`}</p>}
       <ul className="card divide-y divide-line overflow-hidden">
         {filtered.slice(0, limit).map((w) => (
-          <li key={w.id}>
-            <div role="button" tabIndex={0} onClick={() => setOpen(w)} onKeyDown={(e) => e.key === "Enter" && setOpen(w)}
-              className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-card2">
+          <li key={w.id} className="flex items-center gap-3 pr-4 hover:bg-card2">
+            {/* the row opens the word; the audio button sits beside it rather than inside it */}
+            <button type="button" onClick={() => setOpen(w)} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left">
               <span className="hanzi w-24 shrink-0 text-2xl sm:w-32">{w.zh}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm text-accent">{w.py}</span>
                 <span className="block truncate text-[0.92rem]">{w.en}</span>
               </span>
               <span className="hidden sm:block">{wordStatus(s, w.id) !== "new" && <StatusBadge status={wordStatus(s, w.id)} />}</span>
-              <SpeakButton text={w.zh} rate={0.8} size="sm" />
-            </div>
+            </button>
+            <SpeakButton text={w.zh} rate={0.8} size="sm" />
           </li>
         ))}
         {!data.loading && filtered.length === 0 && <li className="p-6 text-center text-muted">No words match.</li>}

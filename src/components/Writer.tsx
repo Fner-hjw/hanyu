@@ -102,7 +102,7 @@ export function Writer({ ch, mode, size = 280, onDone, ref }: {
             <line x1="0" y1="0" x2={size} y2={size} /><line x1={size} y1="0" x2="0" y2={size} />
           </g>
         </svg>
-        <div ref={host} className="relative touch-none" aria-label={`Writing area for ${ch}`} />
+        <div ref={host} className="relative touch-none" role="application" aria-label={`Writing area for ${ch}: draw the strokes with a mouse, finger or pen`} />
         {error && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-accent">{error}</div>}
       </div>
       <div className="text-xs text-muted">{strokes ? `${strokes} strokes` : " "}{mode !== "watch" && strokes ? ` · ${mistakes} mistake${mistakes === 1 ? "" : "s"}` : ""}</div>

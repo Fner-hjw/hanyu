@@ -1,6 +1,6 @@
 "use client";
 
-import { loadLevel, loadSentences, type Word } from "./data";
+import { fieldWords, loadLevel, loadSentences, type Word } from "./data";
 import { coverage, learnedWords } from "./coverage";
 import { planSession, type SessionPlan } from "./resolve";
 import { unitCount, unitWords } from "./units";
@@ -18,6 +18,8 @@ export type DailyPlan = {
   /** more word reviews are due than fit today */
   reviewsLeft: number;
   newWords: SessionPlan | null;
+  /** how many of the new words come from the learner's work fields */
+  fieldNew: number;
   unit: { level: number; unit: number } | null;
   practice: string[];
   focus: { keys: string[]; weakest: FocusArea | null; counts: Record<FocusArea, number> };
@@ -33,9 +35,16 @@ function dayRng(salt: string) {
 }
 const pickN = <T,>(xs: T[], n: number, rnd: () => number) => [...xs].sort(() => rnd() - 0.5).slice(0, n);
 
+/** round-robin over several lists */
+function interleave<T>(lists: T[][]): T[] {
+  const out: T[] = [];
+  for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) out.push(l[i]);
+  return out;
+}
+
 /** the first Path unit that still has words you haven't started (or marked known) */
 async function nextUnit(s: AppState): Promise<{ level: number; unit: number; words: Word[] } | null> {
-  for (let level = 1; level <= 7; level++) {
+  for (let level = Math.min(7, Math.max(1, s.settings.pathLevel || 1)); level <= 7; level++) {
     const words = await loadLevel(level).catch(() => [] as Word[]);
     for (let unit = 1; unit <= unitCount(level); unit++) {
       const ws = unitWords(words, unit);
@@ -65,6 +74,7 @@ export async function planDaily(s: AppState): Promise<DailyPlan> {
   // new words: the next unit, within today's allowance (raised to the exam pace when that is higher)
   const unit = await nextUnit(s);
   let newWords: SessionPlan | null = null;
+  let fieldNew = 0;
   const examDays = s.settings.examDate ? daysUntil(s.settings.examDate) : null;
   if (unit) {
     const { LEVEL_SIZES } = await import("./levels");
@@ -74,10 +84,23 @@ export async function planDaily(s: AppState): Promise<DailyPlan> {
     const pace = examPace(s, started, total);
     const perDay = Math.min(30, Math.max(s.settings.newPerDay, pace ?? 0));
     const room = Math.max(0, perDay - (s.log[todayKey()]?.newCards ?? 0));
+    // about a third of today's new words come from the learner's work fields
+    const fieldIds = ["office", ...(s.settings.fields ?? []).filter((f) => f !== "office")];
+    const learnedZh = await learnedWords(s);
+    const fieldPool = interleave(fieldIds.map((f) => fieldWords(f).filter((w) => !s.cards[w.id] && !s.known[w.id] && !learnedZh.has(w.zh))));
+    const fieldTake = room >= 3 ? Math.min(fieldPool.length, Math.max(2, Math.round(room / 3))) : 0;
+    const fieldFresh = fieldPool.slice(0, fieldTake);
     if (room > 0) {
-      const p = await planSession(`unit-${unit.level}-${unit.unit}`, s, { newLimit: room, skill: "rec" });
-      const fresh = p.queue.filter((id) => !s.cards[id]);
-      if (fresh.length) newWords = { ...p, queue: fresh, due: 0, fresh: fresh.length };
+      const p = await planSession(`unit-${unit.level}-${unit.unit}`, s, { newLimit: room - fieldTake, skill: "rec" });
+      const fresh = [...p.queue.filter((id) => !s.cards[id]), ...fieldFresh.map((w) => w.id)];
+      // mix: two Path words, then one work word
+      const path = fresh.filter((id) => id.startsWith("h")), work = fresh.filter((id) => !id.startsWith("h"));
+      const mixed: string[] = [];
+      while (path.length || work.length) { mixed.push(...path.splice(0, 2)); if (work.length) mixed.push(work.shift()!); }
+      const words = new Map(p.words);
+      for (const w of fieldFresh) words.set(w.id, w);
+      if (mixed.length) newWords = { ...p, words, queue: mixed, due: 0, fresh: mixed.length };
+      fieldNew = fieldFresh.length;
     }
   }
 
@@ -115,7 +138,7 @@ export async function planDaily(s: AppState): Promise<DailyPlan> {
   }
 
   return {
-    reviews, reviewsLeft: Math.max(0, all.queue.length - reviews.queue.length), newWords, unit: unit && { level: unit.level, unit: unit.unit },
+    reviews, reviewsLeft: Math.max(0, all.queue.length - reviews.queue.length), newWords, fieldNew, unit: unit && { level: unit.level, unit: unit.unit },
     practice, focus: { keys: pickN(keys, keys.length, rnd), weakest, counts }, examDays,
   };
 }

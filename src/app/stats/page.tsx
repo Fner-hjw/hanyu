@@ -115,7 +115,7 @@ function Stats() {
     const bizIds = new Set(VOCAB.map((w) => w.id));
     const bizStarted = new Set([...cardIds, ...knownIds].filter((id) => bizIds.has(id)));
     const bizKnown = new Set([...cardIds.filter((id) => isKnown(s.cards[id])), ...knownIds].filter((id) => bizIds.has(id)));
-    rows.push({ name: "Business", started: bizStarted.size, known: bizKnown.size, total: VOCAB.length });
+    rows.push({ name: "Work vocabulary (all fields)", started: bizStarted.size, known: bizKnown.size, total: VOCAB.length });
     return rows;
   }, [s.cards, s.known]);
 
@@ -156,7 +156,7 @@ function Stats() {
       <section className="card p-5">
         <h2 className="mb-1 font-semibold">Activity</h2>
         <p className="mb-3 text-xs text-muted">Reviews + practice per day, last {WEEKS} weeks (weeks start Monday).</p>
-        <div className="noscroll overflow-x-auto" role="img" aria-label={`Activity heatmap for the last ${WEEKS} weeks`}>
+        <div className="noscroll overflow-x-auto focus-visible:outline-2" role="img" tabIndex={0} aria-label={`Activity heatmap for the last ${WEEKS} weeks`}>
           <div className="flex gap-1" style={{ width: "max-content" }}>
             {d.grid.map((col, i) => (
               <div key={i} className="flex flex-col gap-1">
@@ -291,7 +291,7 @@ function SkillAccuracy({ s }: { s: AppState }) {
                 <span className="font-medium">{label}</span>
                 <span className="text-muted">{a.pct === null ? (a.total ? `${a.total} tries, not enough yet` : "not practised yet") : `${a.pct}% · ${a.total} tries`}</span>
               </div>
-              <Progress value={a.pct ?? 0} tone={a.pct === null ? "sky" : a.pct >= 85 ? "good" : a.pct >= 70 ? "gold" : "accent"} />
+              <Progress label={`${label} accuracy`} value={a.pct ?? 0} tone={a.pct === null ? "sky" : a.pct >= 85 ? "good" : a.pct >= 70 ? "gold" : "accent"} />
             </div>
           );
         })}

@@ -257,7 +257,7 @@ function MyTurn({ line, speed, dialogueId, index, onScore, onNext }: {
           </div>
         )}
         {!supported && (
-          <p className="rounded-lg bg-gold-soft p-2 text-sm text-gold">
+          <p className="rounded-lg bg-gold-soft p-2 text-sm text-gold-ink">
             Speech recognition isn&apos;t available in this browser, so there is no scoring. Say it aloud, reveal the Chinese and compare.
           </p>
         )}

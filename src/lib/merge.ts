@@ -40,7 +40,7 @@ export function mergeStates(a: AppState, b: AppState): AppState {
 
   const revlog: AppState["revlog"] = { ...(a.revlog ?? {}) };
   for (const [id, list] of Object.entries(b.revlog ?? {})) {
-    revlog[id] = revlog[id] ? [...new Set([...revlog[id], ...list])].sort((x, y) => x - y).slice(-40) : list;
+    revlog[id] = revlog[id] ? [...new Set([...revlog[id], ...list])].sort((x, y) => x - y).slice(-24) : list;
   }
   const confusions: AppState["confusions"] = { ...(a.confusions ?? {}) };
   for (const [k, c] of Object.entries(b.confusions ?? {})) {

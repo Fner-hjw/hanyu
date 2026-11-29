@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { createEmptyCard, fsrs, Rating, State, type Card, type Grade } from "ts-fsrs";
+import { mergeStates } from "./merge";
+import { idbGet, idbPut, requestPersistence } from "./persist";
 
 const KEY = "hanyu:v1";
 
@@ -120,6 +122,12 @@ export type AppState = {
     fsrsW: number[] | null;
     /** daily reminder: hour of day (0–23), or -1 when off */
     reminderHour: number;
+    /** work fields whose vocabulary the learner wants (office is always included) */
+    fields: string[];
+    /** the first-run setup has been completed or skipped */
+    onboarded: boolean;
+    /** HSK level where the Path (and the daily session's new words) starts */
+    pathLevel: number;
   };
 };
 /** `sk`: attempts per skill area that day, as [right, total] */
@@ -140,7 +148,7 @@ export const DEFAULT_STATE: AppState = {
   dialoguesDone: {},
   readingsDone: {},
   tests: [],
-  settings: { newPerDay: 10, direction: "zh-en", showPinyin: true, speed: 0.9, dailyGoal: 30, deck: "hsk-4", targetLevel: 5, examDate: "", retention: DEFAULT_RETENTION, fsrsW: null, reminderHour: -1 },
+  settings: { newPerDay: 10, direction: "zh-en", showPinyin: true, speed: 0.9, dailyGoal: 30, deck: "hsk-4", targetLevel: 5, examDate: "", retention: DEFAULT_RETENTION, fsrsW: null, reminderHour: -1, fields: ["office"], onboarded: false, pathLevel: 1 },
 };
 
 let state: AppState = DEFAULT_STATE;
@@ -167,7 +175,12 @@ function normalize(parsed: unknown): AppState {
     dialoguesDone: obj(p.dialoguesDone) as AppState["dialoguesDone"],
     readingsDone: obj(p.readingsDone) as AppState["readingsDone"],
     tests: Array.isArray(p.tests) ? p.tests : [],
-    settings: { ...DEFAULT_STATE.settings, ...(obj(p.settings) as Partial<AppState["settings"]>) },
+    settings: {
+      ...DEFAULT_STATE.settings,
+      // people who already have progress have obviously got going: don't show them the first-run setup
+      onboarded: Object.keys(obj(p.cards)).length > 0 || Object.keys(obj(p.log)).length > 0,
+      ...(obj(p.settings) as Partial<AppState["settings"]>),
+    },
   });
 }
 
@@ -186,35 +199,120 @@ export function migrateMistakes(st: AppState): AppState {
   return cards ? { ...st, cards } : st;
 }
 
-function readStorage() {
+/* ---------- persistence ----------
+ * Progress lives in IndexedDB. The first load reads it asynchronously; until then `useHydrated()`
+ * stays false, so pages don't render (or save) a half-loaded state. Older versions kept progress
+ * in localStorage: it's moved over once and then removed there. If IndexedDB isn't available,
+ * localStorage is used as before. A failed save is reported through `useSaveError()`.
+ */
+let ready = false;
+let dirtyBeforeReady = false;
+let idbOk = true;
+let saveError: string | null = null;
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let channel: BroadcastChannel | null = null;
+const readyListeners = new Set<() => void>();
+const readyWaiters: (() => void)[] = [];
+const notify = () => listeners.forEach((l) => l());
+type Saved = { savedAt: number; data: AppState };
+
+function readLegacy(): AppState | null {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) state = normalize(JSON.parse(raw));
+    return raw ? normalize(JSON.parse(raw)) : null;
   } catch {
-    /* ignore corrupt storage */
+    return null; // corrupt or blocked
   }
+}
+
+function markReady() {
+  ready = true;
+  readyListeners.forEach((l) => l());
+  readyWaiters.splice(0).forEach((r) => r());
+  notify();
 }
 
 function load() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
-  readStorage();
-  // another tab saved progress: adopt it instead of overwriting it later
+  const legacy = readLegacy();
+  if (legacy) state = legacy;
+  void (async () => {
+    try {
+      const saved = await idbGet<Saved>(KEY);
+      if (saved?.data) {
+        const fromDb = normalize(saved.data);
+        // anything changed in the moment before loading finished is merged in, not lost
+        state = dirtyBeforeReady ? mergeStates(fromDb, state) : fromDb;
+        if (dirtyBeforeReady) scheduleSave();
+      } else if (legacy) {
+        await idbPut(KEY, { savedAt: Date.now(), data: state } satisfies Saved);
+        try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+      }
+      void requestPersistence();
+    } catch {
+      idbOk = false; // private mode in some browsers, or storage disabled: keep using localStorage
+    }
+    markReady();
+  })();
+  try {
+    channel = new BroadcastChannel("hanyu-progress");
+    // another tab saved progress: adopt it instead of overwriting it later
+    channel.onmessage = async () => {
+      try { const saved = await idbGet<Saved>(KEY); if (saved?.data) { state = normalize(saved.data); notify(); } } catch { /* ignore */ }
+    };
+  } catch { /* BroadcastChannel unsupported */ }
   window.addEventListener("storage", (e) => {
-    if (e.key !== KEY) return;
-    readStorage();
-    listeners.forEach((l) => l());
+    if (e.key !== KEY || idbOk) return;
+    const l = readLegacy();
+    if (l) { state = l; notify(); }
   });
+  // don't lose the last few changes when the tab closes or goes to the background
+  const flush = () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; void save(); } };
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+}
+
+function setSaveError(e: string | null) {
+  if (e === saveError) return;
+  saveError = e;
+  notify();
+}
+
+async function save() {
+  const snapshot = state;
+  if (idbOk) {
+    try {
+      await idbPut(KEY, { savedAt: Date.now(), data: snapshot } satisfies Saved);
+      setSaveError(null);
+      channel?.postMessage("saved");
+      return;
+    } catch (e) {
+      const full = e instanceof DOMException && e.name === "QuotaExceededError";
+      setSaveError(full ? "This device is out of storage space for Hanyu" : "Your browser refused to save progress");
+      return;
+    }
+  }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(snapshot));
+    setSaveError(null);
+  } catch (e) {
+    const full = e instanceof DOMException && /quota/i.test(e.name);
+    setSaveError(full ? "Browser storage is full" : "Your browser is blocking storage for this site");
+  }
+}
+
+function scheduleSave() {
+  if (typeof window === "undefined") return;
+  if (!ready) { dirtyBeforeReady = true; return; }
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = null; void save(); }, 250);
 }
 
 function commit(next: AppState) {
   state = next;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* storage full / blocked */
-  }
-  listeners.forEach((l) => l());
+  scheduleSave();
+  notify();
 }
 
 function subscribe(cb: () => void) {
@@ -233,11 +331,22 @@ export function useAppState(): AppState {
   );
 }
 
-/** false on the server and during hydration, true afterwards */
+/** resolves once saved progress has been loaded (use before reading state outside React) */
+export function whenReady(): Promise<void> {
+  load();
+  return ready || typeof window === "undefined" ? Promise.resolve() : new Promise((r) => readyWaiters.push(r));
+}
+
+/** why the last save failed, or null when saving works */
+export function useSaveError(): string | null {
+  return useSyncExternalStore(subscribe, () => saveError, () => null);
+}
+
+/** false on the server, during hydration and until saved progress has loaded; true afterwards */
 export function useHydrated(): boolean {
   return useSyncExternalStore(
-    () => () => {},
-    () => true,
+    (cb) => { load(); readyListeners.add(cb); return () => readyListeners.delete(cb); },
+    () => { load(); return ready; },
     () => false,
   );
 }
@@ -249,8 +358,10 @@ export const todayKey = (d = new Date()) =>
 export function toCard(s: StoredCard): Card {
   return { ...s, due: new Date(s.due), last_review: s.last_review ? new Date(s.last_review) : undefined } as Card;
 }
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
 function fromCard(c: Card): StoredCard {
-  return { ...c, due: c.due.toISOString(), last_review: c.last_review?.toISOString() };
+  // 4 decimals is far more precision than scheduling needs, and keeps saved progress small
+  return { ...c, stability: r4(c.stability), difficulty: r4(c.difficulty), due: c.due.toISOString(), last_review: c.last_review?.toISOString() };
 }
 
 export function previewIntervals(id: string, s: AppState): Record<Grade, string> {
@@ -277,7 +388,7 @@ function tally(log: DayLog, id: string, ok: boolean): DayLog {
   const [r, t] = log.sk?.[a] ?? [0, 0];
   return { ...log, sk: { ...log.sk, [a]: [r + (ok ? 1 : 0), t + 1] } };
 }
-const REVLOG_MAX = 40; // per card; older entries matter little for fitting
+export const REVLOG_MAX = 24; // per card; older entries matter little for fitting
 function withRevlog(id: string, rating: Grade, at: Date) {
   const list = state.revlog[id] ?? [];
   const entry = Math.round(at.getTime() / 60000) * 10 + rating;

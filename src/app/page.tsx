@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { ArrowRight, Flame, Layers, Play, Sparkles, Target, Trophy } from "lucide-react";
 import { PageHeader, Progress, Ring, Stat, plural } from "@/components/ui";
-import { HSK_LEVELS, LEVEL_SIZES, levelLabel, levelOfId, BIZ_WORDS } from "@/lib/data";
+import { HSK_LEVELS, LEVEL_SIZES, levelLabel, levelOfId, fieldWords } from "@/lib/data";
+import { FIELDS } from "@/data/fields";
 import { visibleNav } from "@/lib/nav";
 import { ReminderSetting } from "@/components/ReminderSetting";
+import { Welcome } from "@/components/Welcome";
+import { FieldPicker } from "@/components/FieldPicker";
 import { dueCount, isKnown, streak, todayKey, updateSettings, useAppState, useHydrated, wordCardIds } from "@/lib/store";
 
 export default function Home() {
@@ -36,12 +39,17 @@ function Today() {
     const marked = Object.keys(s.known).filter((id) => levelOfId(id) === l && !s.cards[id]).length;
     return { l, n: started + marked, total: LEVEL_SIZES[l] };
   });
-  const bizStarted = ids.filter((id) => id.startsWith("w")).length;
+  const started = new Set(ids);
+  const myFields = FIELDS.filter((f) => f.id === "office" || s.settings.fields.includes(f.id)).map((f) => {
+    const ws = fieldWords(f.id);
+    return { f, n: ws.filter((w) => started.has(w.id) || s.known[w.id]).length, total: ws.length };
+  });
   const practiceLinks = visibleNav().filter((n) => n.group === "Practice");
 
   return (
     <div className="space-y-8">
       <PageHeader title={<>{greeting()} <span className="hanzi text-accent">你好</span></>} subtitle="A little every day beats a lot once a week. Here's your plan." />
+      {!s.settings.onboarded && <Welcome />}
 
       <section className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
         <div className="card flex items-center gap-4 p-5 sm:gap-6">
@@ -64,7 +72,7 @@ function Today() {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Stat label="Streak" value={days} sub={days === 1 ? "day" : "days"} icon={<Flame size={16} className={days ? "text-gold" : ""} />} />
+          <Stat label="Streak" value={days} sub={days === 1 ? "day" : "days"} icon={<Flame size={16} className={days ? "text-gold-ink" : ""} />} />
           <Stat label="Known" value={known} sub="words" icon={<Trophy size={16} />} />
           <Stat label="Due" value={due + itemsDue} sub={itemsDue ? `${due} words · ${itemsDue} practice` : "cards"} icon={<Target size={16} />} />
           <Stat label="Started" value={ids.length} sub="words" icon={<Sparkles size={16} />} />
@@ -100,12 +108,16 @@ function Today() {
                   <span className="font-medium">{levelLabel(l)}</span>
                   <span className="text-muted">{n} / {total.toLocaleString()} new · {perLevel.slice(0, i + 1).reduce((a, x) => a + x.total, 0).toLocaleString()} in total</span>
                 </div>
-                <Progress value={(n / total) * 100} tone={l <= 2 ? "good" : l <= 4 ? "sky" : "accent"} />
+                <Progress value={(n / total) * 100} tone={l <= 2 ? "good" : l <= 4 ? "sky" : "accent"} label={`${levelLabel(l)} words started`} />
               </div>
             ))}
             <div>
-              <div className="mb-1 flex justify-between text-sm"><span className="font-medium">Business &amp; finance</span><span className="text-muted">{bizStarted} / {BIZ_WORDS.length}</span></div>
-              <Progress value={(bizStarted / BIZ_WORDS.length) * 100} tone="gold" />
+              {myFields.map(({ f, n, total }) => (
+                <div key={f.id} className="mb-3 last:mb-0">
+                  <div className="mb-1 flex justify-between gap-2 text-sm"><span className="font-medium">{f.title}</span><span className="text-muted">{n} / {total}</span></div>
+                  <Progress value={(n / total) * 100} tone="gold" label={`${f.title} words started`} />
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -159,7 +171,17 @@ function Today() {
               {[10, 20, 30, 50, 80, 120].map((n) => <option key={n}>{n}</option>)}
             </select>
           </label>
+          <label className="block">
+            <span className="eyebrow">Daily new words start at</span>
+            <select className="input mt-1" value={s.settings.pathLevel || 1} onChange={(e) => updateSettings({ pathLevel: +e.target.value })}>
+              {[1, 2, 3, 4, 5, 6].map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}
+            </select>
+          </label>
           <ReminderSetting />
+          <div className="sm:col-span-2">
+            <span className="eyebrow">Work vocabulary</span>
+            <div className="mt-1"><FieldPicker compact /></div>
+          </div>
         </div>
         <p className="mt-4 text-sm text-muted">
           Backup, restore and cross-device sync are under <Link href="/account" className="font-semibold text-accent">Account</Link>.

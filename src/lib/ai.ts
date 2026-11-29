@@ -12,6 +12,7 @@
  * Codex, Mistral Vibe) through a small bridge script they run themselves (public/hanyu-bridge.mjs),
  * listening on 127.0.0.1 and protected by a pairing token. Nothing goes through our server.
  */
+import { reportProblem } from "./problems";
 import { useSyncExternalStore } from "react";
 
 export type ProviderId = "gemini" | "anthropic" | "openai" | "deepseek" | "openrouter" | "ollama" | "local";
@@ -387,6 +388,16 @@ export type ChatOptions = {
 
 /** Streams a reply; resolves with the full text. Throws AiError with a message fit for the learner. */
 export async function chat(cfg: AiConfig, o: ChatOptions): Promise<string> {
+  try {
+    return await chatImpl(cfg, o);
+  } catch (e) {
+    // note it for Account → Problems, unless the learner pressed Stop
+    if (!(e instanceof DOMException && e.name === "AbortError") && !o.signal?.aborted) reportProblem(`AI (${PROVIDERS[cfg.provider]?.name ?? cfg.provider})`, e);
+    throw e;
+  }
+}
+
+async function chatImpl(cfg: AiConfig, o: ChatOptions): Promise<string> {
   // A request that never answers would leave the page "checking" forever: give up after a quiet spell.
   // Local tools start slower, and Codex answers all at once at the end, so they get longer.
   const slow = cfg.provider === "local" || cfg.provider === "ollama";

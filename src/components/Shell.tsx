@@ -8,6 +8,8 @@ import { GROUPS, NAV, visibleNav, type NavItem } from "@/lib/nav";
 import { useSync } from "./SyncProvider";
 import { registerServiceWorker, useOnline } from "@/lib/offline";
 import { Reminders } from "./Reminders";
+import { SaveWarning } from "./SaveWarning";
+import { installProblemHandlers } from "@/lib/problems";
 import { streak, useAppState, useHydrated } from "@/lib/store";
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
@@ -29,7 +31,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   /** Practice is collapsed by default; null = follow the current page */
   const [practiceOpen, setPracticeOpen] = useState<boolean | null>(null);
   const online = useOnline();
-  useEffect(() => { registerServiceWorker(); }, []);
+  useEffect(() => { registerServiceWorker(); installProblemHandlers(); }, []);
   const items = visibleNav();
   const days = hydrated ? streak(s) : 0;
   const dot = { synced: "bg-good", syncing: "bg-gold", error: "bg-accent", idle: "bg-line", "signed-out": "bg-line", offline: "bg-line", off: "" }[status];
@@ -67,7 +69,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           <span className="flex shrink-0 items-center gap-1 px-1 text-sm" title={`${days} day streak`}>
-            <Flame size={18} className={days ? "text-gold" : "text-muted"} />
+            <Flame size={18} className={days ? "text-gold-ink" : "text-muted"} />
             <b>{days}</b>
           </span>
         </div>
@@ -103,10 +105,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-bg/85 px-4 py-2.5 backdrop-blur lg:hidden">
           <Link href="/" className="flex items-center gap-2"><Seal size={30} /><span className="font-bold">Hanyu Easy</span></Link>
           <div className="flex items-center gap-3 text-sm">
-            <span className="flex items-center gap-1"><Flame size={16} className={days ? "text-gold" : "text-muted"} /><b>{days}</b></span>
+            <span className="flex items-center gap-1"><Flame size={16} className={days ? "text-gold-ink" : "text-muted"} /><b>{days}</b></span>
             <Link href="/account" aria-label="Account" className="relative"><UserRound size={20} />{dot && <span className={`absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full ${dot}`} />}</Link>
           </div>
         </header>
+        <SaveWarning />
         {!online && (
           <div role="status" className="flex items-center justify-center gap-2 border-b border-line bg-gold-soft px-4 py-1.5 text-center text-xs font-medium text-fg/80">
             <CloudOff size={14} className="shrink-0" /> Offline. Your progress is saved on this device{email ? " and will sync when you're back online" : ""}.

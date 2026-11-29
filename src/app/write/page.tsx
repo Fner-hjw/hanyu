@@ -82,7 +82,7 @@ function Practice({ custom, setCustom }: { custom: string[] | null; setCustom: (
         </div>
         {ch ? <Writer key={`${ch}-${mode}`} ref={writer} ch={ch} mode={mode} size={size} onDone={finished} /> : <div className="text-muted">Loading…</div>}
         {last && last.ch === ch && (
-          <div className={`pop text-sm font-semibold ${last.pct >= 80 ? "text-good" : last.pct >= 60 ? "text-gold" : "text-accent"}`}>
+          <div className={`pop text-sm font-semibold ${last.pct >= 80 ? "text-good" : last.pct >= 60 ? "text-gold-ink" : "text-accent"}`}>
             {mode === "recall" ? `Written from memory: ${last.pct}%` : `Traced with ${last.pct}% accuracy`} — {last.pct >= 80 ? "很好！" : "try once more"}
           </div>
         )}
